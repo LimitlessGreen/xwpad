@@ -20,10 +20,13 @@ TEXT
 }
 
 status() {
-  local found='' f id slot name level kind battery
-  for f in "$run"/*.connected; do
+  local f id slot name level kind battery connected=("$run"/*.connected)
+  if [ ${#connected[@]} = 0 ]; then
+    echo "no controller connected"
+    return
+  fi
+  for f in "${connected[@]}"; do
     read -r slot name <"$f" || continue
-    found=1
     id=$(basename "$f" .connected)
     battery="battery unknown"
     if [ -f "$run/$id.battery" ] && read -r level kind _ <"$run/$id.battery"; then
@@ -31,8 +34,7 @@ status() {
       battery="$level ($kind)"
     fi
     echo "slot $slot  $id  $name  $battery"
-  done
-  [ -n "$found" ] || echo "no controller connected"
+  done | sort -V
 }
 
 send() {
