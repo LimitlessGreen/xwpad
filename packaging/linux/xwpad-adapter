@@ -106,7 +106,7 @@ use() {
   # PRODUCT has the IDs without leading zeros.
   sed -e "s/@VID@/$vid/; s/@PID@/$pid/" -e "s|@PRODUCT@|$(printf '%x/%x' "0x$vid" "0x$pid")|" \
     "$here/90-xwpad.rules.in" >"$rules"
-  udevadm control --reload
+  udevadm control --reload || true # only speeds things up, udev notices changed rules itself
   systemctl enable -q "${services[@]}"
   systemctl reset-failed xwpad.service 2>/dev/null || true
   systemctl start xwpad.service
@@ -116,7 +116,7 @@ release() {
   systemctl disable -q --now "${services[@]}" 2>/dev/null || true
   forget
   rm -f "$rules"
-  udevadm control --reload
+  udevadm control --reload || true # only speeds things up, udev notices changed rules itself
 }
 
 case ${1:-} in
