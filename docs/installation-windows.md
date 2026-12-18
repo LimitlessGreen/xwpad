@@ -1,7 +1,8 @@
 # Installation on Windows
 
-Windows support is **experimental**. Pairing, inputs, rumble and battery level have been tested on Windows 11 with one
-controller. There are no ready-made downloads, so you need to build xwpad yourself.
+Windows support is **experimental**. Pairing, inputs, rumble and battery level worked on Windows 11 with an
+earlier version. The current version builds, and its offline tests pass under Wine, but it has not been tried on Windows
+with a controller yet. There are no ready-made downloads, so you need to build xwpad yourself.
 
 ## 1. Build
 
