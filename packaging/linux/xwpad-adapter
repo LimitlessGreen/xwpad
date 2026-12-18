@@ -1,0 +1,139 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Chooses the Wi-Fi adapter that xwpad uses. xwpad never takes an adapter on its own, because it might be the one that
+# connects the computer to the internet.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+table=$here/adapters.txt
+[ -f "$table" ] || table=$here/../adapters.txt # in the source tree
+conf=${XWPAD_CONF:-/etc/xwpad/xwpad.conf}
+sys=${XWPAD_SYSFS:-/sys/bus/usb/devices}
+rules=/etc/udev/rules.d/90-xwpad.rules
+services=(xwpad.service xwpad-resume.service xwpad-standby.service)
+
+usage() {
+  cat <<'TEXT'
+Usage: xwpad-adapter COMMAND
+
+  list          list supported adapters that are plugged in, separated by tabs:
+                USB ID, chip, tested|untested, chosen|online|free, name
+                "online" means that the adapter is currently connected to a network
+  chosen        print the USB ID of the chosen adapter
+  use VID:PID   use this adapter for controllers (needs root)
+  release       stop xwpad and give the adapter back to the system (needs root)
+TEXT
+}
+
+setting() { # setting <variable>: the value from xwpad.conf in lower case
+  [ -r "$conf" ] || return 0
+  local value
+  value=$(sed -n "s/^$1=[\"']\\{0,1\\}\\([0-9A-Fa-f]\\{4\\}\\)[\"']\\{0,1\\}[[:space:]]*\$/\\1/p" "$conf" | tail -n1)
+  echo "${value,,}"
+}
+
+chosen() {
+  local vid pid
+  vid=$(setting XWPAD_VID)
+  pid=$(setting XWPAD_PID)
+  [ -z "$vid" ] || [ -z "$pid" ] || echo "$vid:$pid"
+}
+
+online() { # online <sysfs device>
+  local state
+  for state in "$1":*/net/*/operstate; do
+    [ -r "$state" ] && [ "$(<"$state")" = up ] && return 0
+  done
+  return 1
+}
+
+list() {
+  local current d id chip tested state name known
+  current=$(chosen)
+  for d in "$sys"/*; do
+    [ -r "$d/idVendor" ] && [ -r "$d/idProduct" ] || continue
+    id=$(<"$d/idVendor"):$(<"$d/idProduct")
+    if known=$(grep -i "^$id " "$table"); then
+      read -r _ chip tested <<<"$known"
+    elif [ "$id" = "$current" ]; then # set by hand in xwpad.conf
+      chip=unknown tested=untested
+    else
+      continue
+    fi
+    state=free
+    if [ "$id" = "$current" ]; then
+      state=chosen
+    elif online "$d/$(basename "$d")"; then
+      state=online
+    fi
+    name=$(cat "$d/manufacturer" 2>/dev/null || true)
+    name="$name $(cat "$d/product" 2>/dev/null || true)"
+    name=${name//[[:cntrl:]]/ }
+    [ -n "${name// /}" ] || name="Wi-Fi adapter"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$id" "$chip" "$tested" "$state" "${name# }"
+  done
+}
+
+need_root() {
+  if [ "$(id -u)" != 0 ]; then
+    echo "This needs root, for example: sudo $0 $*" >&2
+    exit 1
+  fi
+}
+
+forget() { # removes the choice from xwpad.conf, keeps everything else
+  install -d "$(dirname "$conf")"
+  touch "$conf"
+  sed -i '/^#\{0,1\}XWPAD_\(VID\|PID\)=/d' "$conf"
+}
+
+use() {
+  local id=${1,,} vid pid
+  if ! [[ $id =~ ^[0-9a-f]{4}:[0-9a-f]{4}$ ]]; then
+    echo "Not a USB ID: $1 (example: 0bda:8813)" >&2
+    exit 2
+  fi
+  # Other IDs are possible, but only by editing xwpad.conf, so that nobody detaches a keyboard by accident.
+  if ! grep -qi "^$id " "$table" && [ "$id" != "$(chosen)" ]; then
+    echo "$id is not a supported adapter, see $table" >&2
+    exit 1
+  fi
+  vid=${id%:*}
+  pid=${id#*:}
+  systemctl stop xwpad.service 2>/dev/null || true # gives a previous adapter back
+  forget
+  printf 'XWPAD_VID=%s\nXWPAD_PID=%s\n' "$vid" "$pid" >>"$conf"
+  # PRODUCT has the IDs without leading zeros.
+  sed -e "s/@VID@/$vid/; s/@PID@/$pid/" -e "s|@PRODUCT@|$(printf '%x/%x' "0x$vid" "0x$pid")|" \
+    "$here/90-xwpad.rules.in" >"$rules"
+  udevadm control --reload
+  systemctl enable -q "${services[@]}"
+  systemctl reset-failed xwpad.service 2>/dev/null || true
+  systemctl start xwpad.service
+}
+
+release() {
+  systemctl disable -q --now "${services[@]}" 2>/dev/null || true
+  forget
+  rm -f "$rules"
+  udevadm control --reload
+}
+
+case ${1:-} in
+  list) list ;;
+  chosen) chosen ;;
+  use)
+    [ $# = 2 ] || { usage >&2; exit 2; }
+    need_root "$@"
+    use "$2"
+    ;;
+  release)
+    need_root "$@"
+    release
+    ;;
+  -h | --help | help) usage ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

@@ -15,6 +15,9 @@ Usage: xwpadctl COMMAND
   off [ID]      switch off one controller, or all of them
   motor-test    run all motors in turn
   test-tone     play a tone on all connected headsets
+  adapter       list supported Wi-Fi adapters
+  adapter use ID      use this adapter for controllers, for example 0bda:8813
+  adapter release     stop xwpad and give the adapter back to the system
   channel N     move to another radio channel (36, 40, 44 or 48)
 TEXT
 }
@@ -64,6 +67,22 @@ case ${1:-} in
     sleep 1 # let the command reach the controllers, the service may be stopped right after this
     ;;
   motor-test | test-tone) send "$1" ;;
+  adapter)
+    tool=/usr/local/lib/xwpad/xwpad-adapter
+    case ${2:-list} in
+      list)
+        list=$("$tool" list) || exit
+        if [ -n "$list" ]; then
+          echo "$list" | column -t -s $'\t'
+        else
+          echo "no supported Wi-Fi adapter found"
+        fi
+        ;;
+      use) [ -n "${3:-}" ] && sudo "$tool" use "$3" || exit ;;
+      release) sudo "$tool" release ;;
+      *) bad_usage ;;
+    esac
+    ;;
   channel)
     [ -n "${2:-}" ] || bad_usage
     send channel "$2"

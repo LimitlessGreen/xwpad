@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! xwpad-app: the window for everyday use. Guides through choosing the adapter and pairing, then shows the controllers.
+//! Try it without hardware: xwpad-app --demo
+#![cfg_attr(windows, windows_subsystem = "windows")]
+#[path = "../adapter.rs"]
+mod adapter;
+#[allow(dead_code)] // the developer view uses the rest
+#[path = "../net.rs"]
+mod net;
+
+use adapter::Adapter;
+use eframe::egui::{self, Align, Color32, Layout, RichText};
+use net::{Link, Pad, send};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const GREEN: Color32 = Color32::from_rgb(50, 140, 65);
+const WARN: Color32 = Color32::from_rgb(210, 140, 20);
+const BAD: Color32 = Color32::from_rgb(215, 70, 70);
+const BATTERY: [&str; 4] = ["≈10%", "≈40%", "≈70%", "100%"];
+const ADAPTER_HELP: &str = "https://github.com/LimitlessGreen/xwpad#supported-adapters";
+const PAIR_HELP: &str =
+    "https://github.com/LimitlessGreen/xwpad/blob/main/docs/troubleshooting.md#the-controller-does-not-pair";
+
+type Adapters = Arc<Mutex<Option<Result<Vec<Adapter>, String>>>>;
+
+struct App {
+    link: Link,
+    adapters: Adapters,
+    job: Option<Receiver<Result<(), String>>>,
+    error: Option<String>,
+    confirm: Option<String>, // USB ID of an adapter in use as network connection, after the first click
+    waiting_since: Option<Instant>,
+    changing: bool,
+}
+
+fn heading(ui: &mut egui::Ui, title: &str, text: &str) {
+    ui.add_space(6.0);
+    ui.label(RichText::new(title).size(22.0).strong());
+    if !text.is_empty() {
+        ui.label(RichText::new(text).size(15.0));
+    }
+    ui.add_space(10.0);
+}
+
+fn primary(text: &str) -> egui::Button<'_> {
+    egui::Button::new(RichText::new(text).size(16.0).color(Color32::WHITE))
+        .fill(GREEN)
+        .corner_radius(6)
+        .min_size(egui::vec2(0.0, 36.0))
+}
+
+fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::new().fill(ui.visuals().faint_bg_color).corner_radius(8).inner_margin(12).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        add(ui);
+    });
+    ui.add_space(6.0);
+}
+
+impl App {
+    fn new(link: Link, ctx: &egui::Context, demo: bool) -> Self {
+        let adapters: Adapters = Default::default();
+        if !demo {
+            let (a, l, ctx) = (adapters.clone(), link.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                loop {
+                    // Nothing to look for while xwpad runs, except once for the name of the adapter.
+                    if !l.lock().unwrap().connected || a.lock().unwrap().is_none() {
+                        let new = Some(adapter::list());
+                        let mut old = a.lock().unwrap();
+                        if *old != new {
+                            *old = new;
+                            ctx.request_repaint();
+                        }
+                    }
+                    std::thread::sleep(Duration::from_secs(2));
+                }
+            });
+        }
+        App { link, adapters, job: None, error: None, confirm: None, waiting_since: None, changing: false }
+    }
+
+    /// Runs something that may show a password dialog without blocking the window.
+    fn run(&mut self, ctx: &egui::Context, f: impl FnOnce() -> Result<(), String> + Send + 'static) {
+        let (tx, rx) = channel();
+        let (ctx, adapters) = (ctx.clone(), self.adapters.clone());
+        self.job = Some(rx);
+        self.error = None;
+        std::thread::spawn(move || {
+            let result = f();
+            *adapters.lock().unwrap() = Some(adapter::list());
+            let _ = tx.send(result);
+            ctx.request_repaint();
+        });
+    }
+
+    fn choose(&mut self, ui: &mut egui::Ui, list: &[Adapter]) {
+        if list.is_empty() {
+            heading(
+                ui,
+                "Plug in a Wi-Fi adapter",
+                "xwpad needs a USB Wi-Fi adapter with a supported chip, for example RTL8812AU or RTL8814AU. \
+                 It appears here as soon as it is plugged in.",
+            );
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Looking for adapters…");
+            });
+            ui.add_space(10.0);
+            ui.hyperlink_to("Which adapters are supported?", ADAPTER_HELP);
+            return;
+        }
+        heading(
+            ui,
+            "Choose a Wi-Fi adapter",
+            "It will be used for controllers only. Until you give it back, it cannot be used for Wi-Fi.",
+        );
+        for a in list {
+            card(ui, |ui| {
+                ui.label(RichText::new(&a.name).size(16.0).strong());
+                let tested = if a.tested { "tested" } else { "should work, not tested yet" };
+                ui.label(format!("{} · {} · {tested}", a.chip, a.id));
+                if a.online {
+                    ui.colored_label(WARN, "This adapter currently connects your computer to a network.");
+                }
+                ui.add_space(6.0);
+                let sure = self.confirm.as_ref() == Some(&a.id);
+                let text = if sure { "Disconnect the network and use it" } else { "Use this adapter" };
+                if ui.add_enabled(self.job.is_none(), primary(text)).clicked() {
+                    if a.online && !sure {
+                        self.confirm = Some(a.id.clone());
+                    } else {
+                        self.confirm = None;
+                        self.changing = false;
+                        self.waiting_since = None;
+                        let id = a.id.clone();
+                        self.run(ui.ctx(), move || adapter::choose(&id));
+                    }
+                }
+            });
+        }
+        if self.changing && ui.button("Back").clicked() {
+            self.changing = false;
+        }
+    }
+
+    fn starting(&mut self, ui: &mut egui::Ui, chosen: &Adapter) {
+        let since = *self.waiting_since.get_or_insert_with(Instant::now);
+        if since.elapsed() < Duration::from_secs(20) {
+            heading(ui, "Starting…", "This takes a few seconds.");
+            ui.spinner();
+            ui.ctx().request_repaint_after(Duration::from_secs(1));
+            return;
+        }
+        heading(
+            ui,
+            "xwpad did not start",
+            "Unplug the adapter, plug it in again and wait a moment. If that does not help, start it again.",
+        );
+        ui.horizontal(|ui| {
+            if ui.add_enabled(self.job.is_none(), primary("Start again")).clicked() {
+                self.waiting_since = None;
+                let id = chosen.id.clone();
+                self.run(ui.ctx(), move || adapter::choose(&id));
+            }
+            if ui.button("Choose another adapter").clicked() {
+                self.changing = true;
+            }
+        });
+    }
+
+    fn controllers(&mut self, ui: &mut egui::Ui, pads: &[Pad], pairing: bool) {
+        if pairing {
+            card(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new("Waiting for a controller…").size(18.0).strong());
+                });
+                ui.add_space(6.0);
+                ui.label("1. Switch the controller on with the Xbox button.");
+                ui.label("2. Hold the small pair button on its top edge for 3 seconds, until the Xbox button flashes quickly.");
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Cancel").clicked() {
+                        send(&self.link, "pair off");
+                    }
+                    ui.hyperlink_to("It does not work", PAIR_HELP);
+                });
+            });
+        } else if pads.is_empty() {
+            heading(
+                ui,
+                "Connect a controller",
+                "Pair each controller once. After that, switching it on is enough.",
+            );
+        }
+        for p in pads {
+            card(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(format!("Controller {}", p.name)).size(17.0).strong());
+                        let mut text = format!("Player {}", p.slot);
+                        if let Some(b) = &p.battery {
+                            let kind = if b.rechargeable { "rechargeable battery" } else { "battery" };
+                            text += &format!(" · {kind} {}", BATTERY[b.level.min(3) as usize]);
+                        }
+                        if p.headset.state == "streaming" {
+                            text += " · headset";
+                        }
+                        ui.label(text);
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button("Switch off").clicked() {
+                            send(&self.link, &format!("off {}", p.id));
+                        }
+                        let pressed = p.pad.buttons != 0 || p.pad.guide;
+                        let (text, color) =
+                            if pressed { ("button pressed", GREEN) } else { ("connected", Color32::GRAY) };
+                        ui.colored_label(color, text);
+                    });
+                });
+            });
+        }
+        if !pairing && ui.add(primary("Pair a controller")).clicked() {
+            send(&self.link, "pair");
+        }
+    }
+
+    fn footer(&mut self, ui: &mut egui::Ui, connected: bool, pads: bool, demo: bool) {
+        ui.horizontal(|ui| {
+            if ui.add_enabled(connected && pads, egui::Button::new("Test vibration")).clicked() {
+                send(&self.link, "motor-test");
+            }
+            if ui.button("Developer view").clicked()
+                && let Err(e) = adapter::spawn("xwpad-dev")
+            {
+                self.error = Some(e);
+            }
+            let chosen = matches!(&*self.adapters.lock().unwrap(), Some(Ok(l)) if l.iter().any(|a| a.chosen));
+            let text = if cfg!(windows) { "Restore Wi-Fi driver" } else { "Give adapter back to Wi-Fi" };
+            if ui
+                .add_enabled(!demo && chosen && self.job.is_none(), egui::Button::new(text))
+                .on_hover_text(
+                    "Stops xwpad. Controllers stay paired and work again when you choose the adapter again.",
+                )
+                .clicked()
+            {
+                self.waiting_since = None;
+                self.run(ui.ctx(), adapter::release);
+            }
+        });
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if let Some(result) = self.job.as_ref().and_then(|j| j.try_recv().ok()) {
+            self.job = None;
+            self.error = result.err();
+        }
+        let (connected, demo, pads, pairing) = {
+            let g = self.link.lock().unwrap();
+            let snap = g.snap.as_ref().filter(|_| g.connected);
+            let pads =
+                snap.map(|s| s.pads.iter().filter(|p| p.linked).cloned().collect()).unwrap_or_default();
+            (g.connected, g.demo, pads, snap.is_some_and(|s| s.radio.pairing))
+        };
+        let pads: Vec<Pad> = pads;
+        if connected {
+            self.waiting_since = None;
+        }
+        egui::Panel::bottom("footer").show(ui, |ui| {
+            ui.add_space(6.0);
+            self.footer(ui, connected, !pads.is_empty(), demo);
+            ui.add_space(6.0);
+        });
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                if let Some(e) = &self.error {
+                    ui.colored_label(BAD, e);
+                    ui.add_space(6.0);
+                }
+                let adapters = self.adapters.lock().unwrap().clone();
+                if self.job.is_some() {
+                    heading(ui, "One moment…", "Your system may ask for permission.");
+                    ui.spinner();
+                } else if connected {
+                    self.controllers(ui, &pads, pairing);
+                } else {
+                    match adapters {
+                        None => drop(ui.spinner()),
+                        Some(Err(e)) => drop(ui.colored_label(BAD, e)),
+                        Some(Ok(list)) => match list.iter().find(|a| a.chosen) {
+                            Some(chosen) if !self.changing => self.starting(ui, chosen),
+                            _ => self.choose(ui, &list),
+                        },
+                    }
+                }
+            });
+        });
+    }
+}
+
+fn main() -> eframe::Result {
+    let demo = std::env::args().any(|a| a == "--demo");
+    let port = std::env::var("XWPAD_DIAG_PORT").ok().and_then(|p| p.parse::<u16>().ok()).unwrap_or(47820);
+    let opts = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([620.0, 480.0])
+            .with_min_inner_size([520.0, 360.0])
+            .with_app_id("xwpad-app")
+            .with_title("xwpad"),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "xwpad-app",
+        opts,
+        Box::new(move |cc| {
+            let ctx = cc.egui_ctx.clone();
+            let repaint = move || ctx.request_repaint();
+            let link =
+                if demo { net::demo(repaint) } else { net::start(format!("127.0.0.1:{port}"), repaint) };
+            Ok(Box::new(App::new(link, &cc.egui_ctx, demo)))
+        }),
+    )
+}

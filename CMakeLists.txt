@@ -4,6 +4,7 @@ project(xwpad VERSION 0.1.0 LANGUAGES C CXX)
 
 option(XWPAD_BUILD_TESTS "Build the offline tests" ON)
 option(XWPAD_SANITIZE "Build the tests with address and undefined behaviour sanitizers" ON)
+option(XWPAD_STATIC_MBEDTLS "Link Mbed TLS statically, for packages that run on several distributions" OFF)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)

@@ -1,0 +1,42 @@
+# Packages for Debian/Ubuntu, Fedora and Arch Linux, built by scripts/build-linux-packages.sh.
+name: xwpad
+arch: amd64
+platform: linux
+version: ${XWPAD_VERSION}
+release: "1"
+section: games
+maintainer: xwpad contributors <noreply@github.com>
+description: |-
+  Xbox controllers over an ordinary Wi-Fi adapter
+  Use Xbox One and Xbox Series controllers over their native radio link
+  with a USB Wi-Fi adapter instead of the dedicated wireless dongle.
+vendor: xwpad
+homepage: https://github.com/LimitlessGreen/xwpad
+license: GPL-2.0-only AND GPL-3.0-or-later
+contents:
+  - src: ${STAGE}/usr/
+    dst: /usr
+    type: tree
+    expand: true
+  - src: ${STAGE}/etc/xdg/autostart/xwpad-tray.desktop
+    dst: /etc/xdg/autostart/xwpad-tray.desktop
+    type: config
+    expand: true
+  - src: ${STAGE}/etc/xwpad/names.conf
+    dst: /etc/xwpad/names.conf
+    type: config|noreplace
+    expand: true
+scripts:
+  preinstall: packaging/linux/scripts/preinstall.sh
+  postinstall: packaging/linux/scripts/postinstall.sh
+  preremove: packaging/linux/scripts/preremove.sh
+  postremove: packaging/linux/scripts/postremove.sh
+overrides:
+  deb:
+    depends: [libc6 (>= 2.35), libusb-1.0-0, systemd, udev, kmod, procps, bsdextrautils, libgl1, libegl1, "polkitd | policykit-1", "pkexec | policykit-1"]
+    recommends: [pulseaudio-utils, libnotify-bin, pipewire-pulse]
+  rpm:
+    depends: [libusb1, systemd, kmod, procps-ng, util-linux, libglvnd-glx, libglvnd-egl, polkit]
+    recommends: [pulseaudio-utils, libnotify, pipewire-pulseaudio]
+  archlinux:
+    depends: [libusb, systemd, kmod, procps-ng, util-linux, libglvnd, polkit, libpulse, libnotify]
