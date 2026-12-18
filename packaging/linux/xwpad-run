@@ -8,8 +8,20 @@ set -u
 here=$(dirname "$(realpath "$0")")
 xwpad=$here/xwpad
 [ -x "$xwpad" ] || xwpad=$here/../../build/xwpad
-vid=${XWPAD_VID:-0b05}
-pid=${XWPAD_PID:-17d2}
+id=$("$here/xwpad-adapter" chosen)
+if [ -z "${XWPAD_VID:-}" ] && [ -z "$id" ] && [ -z "${XWPAD_SERVICE:-}" ]; then
+  # Started by hand: the choice is clear if there is only one supported adapter.
+  id=$("$here/xwpad-adapter" list | cut -f1)
+  [ "$(wc -l <<<"$id")" = 1 ] || id=
+fi
+export XWPAD_VID=${XWPAD_VID:-${id%:*}} XWPAD_PID=${XWPAD_PID:-${id#*:}}
+vid=${XWPAD_VID,,}
+pid=${XWPAD_PID,,}
+if [ -z "$vid" ] || [ -z "$pid" ]; then
+  echo "No Wi-Fi adapter chosen. Open xwpad from the application menu, or see: xwpadctl adapter" >&2
+  [ -n "${XWPAD_SERVICE:-}" ] && exit 0
+  exit 1
+fi
 as_root=()
 [ "$(id -u)" = 0 ] || as_root=(sudo)
 

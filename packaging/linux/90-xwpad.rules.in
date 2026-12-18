@@ -1,0 +1,3 @@
+# Written by xwpad-adapter. Starts xwpad when the chosen adapter is plugged in and stops it when it is removed.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="@VID@", ATTR{idProduct}=="@PID@", RUN+="/usr/bin/systemctl --no-block start xwpad.service"
+ACTION=="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{PRODUCT}=="@PRODUCT@/*", RUN+="/usr/bin/systemctl --no-block stop xwpad.service"

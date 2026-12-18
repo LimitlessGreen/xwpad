@@ -77,9 +77,17 @@ fn command(t: &str) -> bool {
         .and_then(|mut f| f.write_all(format!("{t}\n").as_bytes()))
         .is_ok();
     if !ok {
-        notify("xwpad is not running", "Start the service: sudo systemctl start xwpad");
+        open("xwpad-app"); // explains what is missing
     }
     ok
+}
+
+fn open(program: &str) {
+    match std::process::Command::new(program).spawn() {
+        // Wait in the background, otherwise a zombie process remains.
+        Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
+        Err(_) => notify(&format!("{program} is missing"), "Please install xwpad again"),
+    }
 }
 const fn libc_nonblock() -> i32 {
     0o4000
@@ -116,7 +124,7 @@ impl Tray for TrayIcon {
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let (running, pads) = (self.state.running, !self.state.pads.is_empty());
-        let mut m = Vec::new();
+        let mut m = vec![item("Open xwpad…", true, |_| open("xwpad-app")), MenuItem::Separator];
         if !running {
             m.push(item("xwpad is not running", false, |_| {}));
         } else if !pads {
@@ -168,9 +176,7 @@ impl Tray for TrayIcon {
         }));
         m.push(MenuItem::Separator);
         m.push(item("Developer view…", true, |_| {
-            if std::process::Command::new("xwpad-dev").spawn().is_err() {
-                notify("xwpad-dev is missing", "Run packaging/linux/install.sh");
-            }
+            open("xwpad-dev");
         }));
         m.push(item("Close tray icon", true, |_| std::process::exit(0)));
         m

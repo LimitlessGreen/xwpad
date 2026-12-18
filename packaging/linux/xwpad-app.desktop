@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=xwpad
+GenericName=Xbox controllers over Wi-Fi
+GenericName[de]=Xbox-Controller über WLAN
+Comment=Set up and pair Xbox controllers with a Wi-Fi adapter
+Comment[de]=Xbox-Controller mit einem WLAN-Adapter einrichten und koppeln
+Exec=/usr/local/bin/xwpad-app
+Icon=input-gaming
+Categories=Settings;HardwareSettings;
+Keywords=xbox;controller;gamepad;wifi;

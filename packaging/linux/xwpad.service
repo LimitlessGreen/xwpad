@@ -4,6 +4,7 @@ Description=Xbox controllers on a Wi-Fi adapter (xwpad)
 [Service]
 Environment=XWPAD_SERVICE=1
 EnvironmentFile=-/etc/xwpad/xwpad.conf
+RuntimeDirectory=xwpad
 ExecStart=/usr/local/lib/xwpad/xwpad-run
 # Switch the controllers off at shutdown, but not when only the service is restarted.
 ExecStop=/bin/sh -c '[ "$(systemctl is-system-running)" != stopping ] || /usr/local/bin/xwpadctl off'

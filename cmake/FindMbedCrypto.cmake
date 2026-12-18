@@ -4,6 +4,8 @@
 find_path(MbedCrypto_INCLUDE_DIR psa/crypto.h)
 if(WIN32)
   set(_mbed_names libmbedcrypto.a mbedcrypto)  # link statically, no extra DLL to ship
+elseif(XWPAD_STATIC_MBEDTLS)  # its library version differs between distributions
+  set(_mbed_names libmbedcrypto.a)
 else()
   set(_mbed_names mbedcrypto)
 endif()
