@@ -24,6 +24,9 @@ const ADAPTER_HELP: &str = "https://github.com/LimitlessGreen/xwpad#supported-ad
 const PAIR_HELP: &str =
     "https://github.com/LimitlessGreen/xwpad/blob/main/docs/troubleshooting.md#the-controller-does-not-pair";
 
+/// Held while listing adapters and storing the result, so that an older list never replaces a newer one.
+static SCAN: Mutex<()> = Mutex::new(());
+
 type Adapters = Arc<Mutex<Option<Result<Vec<Adapter>, String>>>>;
 
 struct App {
@@ -31,7 +34,7 @@ struct App {
     adapters: Adapters,
     job: Option<Receiver<Result<(), String>>>,
     error: Option<String>,
-    confirm: Option<String>, // USB ID of an adapter in use as network connection, after the first click
+    confirm: Option<String>, // key of an adapter in use as network connection, after the first click
     waiting_since: Option<Instant>,
     changing: bool,
 }
@@ -69,6 +72,7 @@ impl App {
                 loop {
                     // Nothing to look for while xwpad runs, except once for the name of the adapter.
                     if !l.lock().unwrap().connected || a.lock().unwrap().is_none() {
+                        let _scan = SCAN.lock().unwrap();
                         let new = Some(adapter::list());
                         let mut old = a.lock().unwrap();
                         if *old != new {
@@ -91,7 +95,10 @@ impl App {
         self.error = None;
         std::thread::spawn(move || {
             let result = f();
-            *adapters.lock().unwrap() = Some(adapter::list());
+            {
+                let _scan = SCAN.lock().unwrap();
+                *adapters.lock().unwrap() = Some(adapter::list());
+            }
             let _ = tx.send(result);
             ctx.request_repaint();
         });
@@ -127,17 +134,17 @@ impl App {
                     ui.colored_label(WARN, "This adapter currently connects your computer to a network.");
                 }
                 ui.add_space(6.0);
-                let sure = self.confirm.as_ref() == Some(&a.id);
+                let sure = self.confirm.as_ref() == Some(&a.key);
                 let text = if sure { "Disconnect the network and use it" } else { "Use this adapter" };
                 if ui.add_enabled(self.job.is_none(), primary(text)).clicked() {
                     if a.online && !sure {
-                        self.confirm = Some(a.id.clone());
+                        self.confirm = Some(a.key.clone());
                     } else {
                         self.confirm = None;
                         self.changing = false;
                         self.waiting_since = None;
-                        let id = a.id.clone();
-                        self.run(ui.ctx(), move || adapter::choose(&id));
+                        let key = a.key.clone();
+                        self.run(ui.ctx(), move || adapter::choose(&key));
                     }
                 }
             });
@@ -167,8 +174,8 @@ impl App {
         ui.horizontal(|ui| {
             if ui.add_enabled(self.job.is_none(), primary("Start again")).clicked() {
                 self.waiting_since = None;
-                let id = chosen.id.clone();
-                self.run(ui.ctx(), move || adapter::choose(&id));
+                let key = chosen.key.clone();
+                self.run(ui.ctx(), move || adapter::choose(&key));
             }
             if ui.button("Choose another adapter").clicked() {
                 self.changing = true;
@@ -308,9 +315,20 @@ impl eframe::App for App {
     }
 }
 
+/// The service reads its port from xwpad.conf, which is not part of our environment.
+fn diag_port() -> u16 {
+    let conf = std::fs::read_to_string("/etc/xwpad/xwpad.conf").unwrap_or_default();
+    let configured = conf.lines().rev().find_map(|l| l.strip_prefix("XWPAD_DIAG_PORT=")).map(str::to_owned);
+    std::env::var("XWPAD_DIAG_PORT")
+        .ok()
+        .or(configured)
+        .and_then(|p| p.trim().trim_matches(['"', '\'']).parse().ok())
+        .unwrap_or(47820)
+}
+
 fn main() -> eframe::Result {
     let demo = std::env::args().any(|a| a == "--demo");
-    let port = std::env::var("XWPAD_DIAG_PORT").ok().and_then(|p| p.parse::<u16>().ok()).unwrap_or(47820);
+    let port = diag_port();
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([620.0, 480.0])

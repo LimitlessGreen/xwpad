@@ -93,7 +93,18 @@ bool Radio::open(uint16_t vid, uint16_t pid, uint8_t channel, bool pair) {
   apply_logging_env(*d->log);
   if (!getenv("DEVOURER_EVENTS")) d->log->events().disable();
   libusb_init(&d->ctx);
-  auto* h = libusb_open_device_with_vid_pid(d->ctx, vid, pid);
+  // Not libusb_open_device_with_vid_pid(): of two identical adapters, it only tries the first, but
+  // on Windows only the chosen one can be opened.
+  libusb_device_handle* h = nullptr;
+  libusb_device** list = nullptr;
+  const ssize_t count = libusb_get_device_list(d->ctx, &list);
+  for (ssize_t i = 0; i < count && !h; i++) {
+    libusb_device_descriptor desc;
+    if (!libusb_get_device_descriptor(list[i], &desc) && desc.idVendor == vid &&
+        desc.idProduct == pid && libusb_open(list[i], &h))
+      h = nullptr;
+  }
+  if (list) libusb_free_device_list(list, 1);
   if (!h) {
     say("cannot open adapter %04x:%04x", vid, pid);
     return false;

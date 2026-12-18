@@ -15,9 +15,10 @@ mkdir -p "$build" dist
 # The installer contains this signed driver package unchanged.
 vigem=ViGEmBus_1.22.0_x64_x86_arm64.exe
 vigem_sha256=89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a
-[ -f "$build/$vigem" ] || curl -fsSL -o "$build/$vigem" \
-  "https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/$vigem"
-echo "$vigem_sha256  $build/$vigem" | sha256sum -c --quiet
+if ! echo "$vigem_sha256  $build/$vigem" | sha256sum -c --status 2>/dev/null; then
+  curl -fsSL -o "$build/$vigem" "https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/$vigem"
+  echo "$vigem_sha256  $build/$vigem" | sha256sum -c --quiet
+fi
 
 cmake -S . -B "$build/cmake" -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DWIN_SYSROOT="$WIN_SYSROOT" \
   -DXWPAD_BUILD_TESTS=OFF

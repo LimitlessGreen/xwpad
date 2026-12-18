@@ -27,11 +27,16 @@ can be uninstalled separately.
 
 ### In a terminal
 
+xwpad is not in the search path, so change to its directory first. The prompt may return before the output appears.
+
 ```bat
+cd "C:\Program Files\xwpad"
 xwpad adapter list
 xwpad adapter use 0bda:8813
 xwpad adapter release
 ```
+
+With two identical adapters, pass the last column of the list to `adapter use`, in quotation marks.
 
 ## Headset output
 

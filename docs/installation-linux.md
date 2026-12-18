@@ -23,8 +23,9 @@ GNOME shows the tray icon only with the AppIndicator extension, which Ubuntu inc
 
 ## Choosing the adapter
 
-xwpad never takes an adapter on its own, because it might be the one that connects the computer to the internet. Choose it in
-the xwpad window or in a terminal:
+xwpad does not take an adapter without being asked, because it might be the one that connects the computer to the internet.
+The only exception: updating an installation from source that used the ASUS USB-AC56 (`0b05:17d2`) by default keeps it.
+Choose the adapter in the xwpad window or in a terminal:
 
 ```sh
 xwpadctl adapter                  # list supported adapters that are plugged in
@@ -45,8 +46,8 @@ Ubuntu and Debian:
 
 ```sh
 sudo apt install git cmake ninja-build g++ pkg-config libusb-1.0-0-dev libmbedtls-dev \
-  pulseaudio-utils libnotify-bin rustup
-rustup default stable       # the Rust packages of most distributions are too old
+  pulseaudio-utils libnotify-bin
+sudo apt install rustup && rustup default stable   # Ubuntu 22.04: install it from https://rustup.rs instead
 git clone https://github.com/LimitlessGreen/xwpad.git
 cd xwpad
 git submodule update --init # without --recursive: the nested submodules are large and not needed

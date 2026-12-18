@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 #[derive(Clone, PartialEq, Debug)]
 pub struct Adapter {
     pub id: String,
+    pub key: String, // identifies the device for "use", also among identical adapters on Windows
     pub chip: String,
     pub tested: bool,
     pub chosen: bool,
@@ -21,6 +22,7 @@ fn parse(text: &str) -> Vec<Adapter> {
             let (id, chip, tested, state, name) = (f.next()?, f.next()?, f.next()?, f.next()?, f.next()?);
             Some(Adapter {
                 id: id.into(),
+                key: f.next().unwrap_or(id).into(),
                 chip: chip.into(),
                 tested: tested == "tested",
                 chosen: state == "chosen",
@@ -70,7 +72,9 @@ fn run(privileged: bool, args: &[&str]) -> Result<String, String> {
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("Cannot start the adapter helper: {e}"))?;
-    if out.status.success() {
+    // On Windows, the helper may ask for a restart although it succeeded.
+    let notice = cfg!(windows) && privileged && !out.stderr.is_empty();
+    if out.status.success() && !notice {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
     // 126: the password dialog was closed
@@ -85,8 +89,8 @@ pub fn list() -> Result<Vec<Adapter>, String> {
     run(false, &["list"]).map(|t| parse(&t))
 }
 
-pub fn choose(id: &str) -> Result<(), String> {
-    run(true, &["use", id])?;
+pub fn choose(key: &str) -> Result<(), String> {
+    run(true, &["use", key])?;
     #[cfg(unix)]
     start_session();
     Ok(())
@@ -110,7 +114,10 @@ pub fn spawn(program: &str) -> Result<(), String> {
 #[cfg(unix)]
 fn start_session() {
     let _ = Command::new("systemctl").args(["--user", "start", "xwpad-audio.service"]).status();
-    let running = Command::new("pgrep").args(["-x", "xwpad-tray"]).stdout(Stdio::null()).status();
+    // Only our own: other users may be signed in as well.
+    use std::os::unix::fs::MetadataExt;
+    let uid = std::fs::metadata("/proc/self").map(|m| m.uid().to_string()).unwrap_or_default();
+    let running = Command::new("pgrep").args(["-x", "-u", &uid, "xwpad-tray"]).stdout(Stdio::null()).status();
     if running.is_ok_and(|s| !s.success()) {
         let _ = spawn("xwpad-tray");
     }
@@ -124,6 +131,12 @@ pub fn start_session() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn device_key_is_optional() {
+        let l = super::parse("a:b\tc\ttested\tfree\tn\tUSB\\X\\1\na:b\tc\ttested\tfree\tn\n");
+        assert_eq!((l[0].key.as_str(), l[1].key.as_str()), ("USB\\X\\1", "a:b"));
+    }
+
     #[test]
     fn parses_helper_output() {
         let l = super::parse("0bda:8813\tRTL8814AU\ttested\tonline\tRealtek NIC\r\nbroken line\n");

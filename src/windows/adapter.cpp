@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <initguid.h>
 #include <devpkey.h>
+#include <cfgmgr32.h>
 #include <setupapi.h>
 #include <shellapi.h>
 
@@ -37,11 +38,15 @@ struct Found {
   SP_DEVINFO_DATA dev;
   const Known* known;
   bool chosen, online;
-  std::string name;
+  std::string name, instance;  // the instance ID also tells identical adapters apart
 };
 
 struct DeviceSet {
-  HDEVINFO h = SetupDiGetClassDevsW(nullptr, L"USB", nullptr, DIGCF_ALLCLASSES | DIGCF_PRESENT);
+  HDEVINFO h;
+
+  explicit DeviceSet(bool unplugged_too = false)
+      : h(SetupDiGetClassDevsW(nullptr, L"USB", nullptr,
+                               DIGCF_ALLCLASSES | (unplugged_too ? 0 : DIGCF_PRESENT))) {}
 
   ~DeviceSet() {
     if (h != INVALID_HANDLE_VALUE) SetupDiDestroyDeviceInfoList(h);
@@ -71,6 +76,12 @@ std::string device_name(HDEVINFO set, SP_DEVINFO_DATA& dev) {
                                  sizeof b - 2, nullptr, 0) ||
       !*b)
     return utf8(property(set, dev, SPDRP_DEVICEDESC).c_str());
+  return utf8(b);
+}
+
+std::string instance_id(HDEVINFO set, SP_DEVINFO_DATA& dev) {
+  wchar_t b[256] = {};
+  SetupDiGetDeviceInstanceIdW(set, &dev, b, 255, nullptr);
   return utf8(b);
 }
 
@@ -110,7 +121,7 @@ std::vector<Found> find(HDEVINFO set) {
     for (const Known& k : KNOWN)
       if (k.vid == vid && k.pid == pid)
         all.push_back({dev, &k, !_wcsicmp(service.c_str(), L"WinUSB"), is_online(set, dev),
-                       device_name(set, dev)});
+                       device_name(set, dev), instance_id(set, dev)});
   }
   return all;
 }
@@ -188,7 +199,7 @@ int use_winusb(HDEVINFO set, Found& f) {
   if (!SetupDiSetSelectedDriverW(set, &f.dev, &driver)) return fail("Cannot select WinUSB");
   bool reboot = false;
   if (!install_driver(set, f.dev, &driver, reboot)) return fail("Cannot install WinUSB");
-  if (reboot) printf("Please restart Windows.\n");
+  if (reboot) fprintf(stderr, "Please restart Windows.\n");
   return 0;
 }
 
@@ -201,7 +212,30 @@ int restore(HDEVINFO set, Found& f) {
   }
   bool reboot = false;
   if (!install_driver(set, f.dev, nullptr, reboot)) return fail("Cannot restore the Wi-Fi driver");
-  if (reboot) printf("Please restart Windows.\n");
+  if (reboot) fprintf(stderr, "Please restart Windows.\n");
+  return 0;
+}
+
+// Forgets chosen adapters that are not plugged in, otherwise they would still have WinUSB when they
+// come back. Windows then installs them like new ones.
+int forget_unplugged() {
+  DeviceSet set(true);
+  if (set.h == INVALID_HANDLE_VALUE) return fail("Cannot list unplugged devices");
+  for (Found& f : find(set.h)) {
+    ULONG status, problem;
+    if (!f.chosen || CM_Get_DevNode_Status(&status, &problem, f.dev.DevInst, 0) == CR_SUCCESS)
+      continue;
+    HKEY key = SetupDiOpenDevRegKey(set.h, &f.dev, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_READ);
+    if (key == INVALID_HANDLE_VALUE) continue;
+    wchar_t guid[64] = {};
+    DWORD n = sizeof guid - 4;
+    const bool ours =
+        !RegQueryValueExW(key, L"DeviceInterfaceGUIDs", nullptr, nullptr, (BYTE*)guid, &n) &&
+        !_wcsicmp(guid, INTERFACE_GUID);
+    RegCloseKey(key);
+    if (ours && !SetupDiCallClassInstaller(DIF_REMOVE, set.h, &f.dev))
+      return fail("Cannot forget the unplugged adapter");
+  }
   return 0;
 }
 
@@ -278,40 +312,51 @@ int adapter_main(int argc, char** argv) {
 
   if (cmd == "list") {
     for (const Found& f : all)
-      printf("%04x:%04x\t%s\t%s\t%s\t%s\n", f.known->vid, f.known->pid, f.known->chip,
+      printf("%04x:%04x\t%s\t%s\t%s\t%s\t%s\n", f.known->vid, f.known->pid, f.known->chip,
              f.known->tested,
              f.chosen   ? "chosen"
              : f.online ? "online"
                         : "free",
-             f.name.c_str());
+             f.name.c_str(), f.instance.c_str());
     return fflush(stdout);
   }
   if (cmd != "release" && id.empty()) {
-    fprintf(stderr, "Usage: xwpad adapter list | use VID:PID | release\n");
+    fprintf(stderr, "Usage: xwpad adapter list | use VID:PID | use INSTANCE-ID | release\n");
     return 2;
   }
-  unsigned vid = 0, pid = 0;
-  if (!id.empty() && (id.size() != 9 || sscanf(id.c_str(), "%4x:%4x", &vid, &pid) != 2)) {
-    fprintf(stderr, "Not a USB ID: %s\n", id.c_str());
-    return 2;
-  }
-  if (!elevated()) return run_elevated(id.empty() ? cmd : cmd + " " + id);
-
-  stop_running();
-  bool found = false;
-  for (Found& f : all) {
-    const bool wanted = f.known->vid == vid && f.known->pid == pid && !found;
-    if (f.chosen && !wanted) {  // only one adapter is used at a time
-      if (int e = restore(set.h, f)) return e;
-    } else if (wanted) {
-      found = true;
-      if (!f.chosen)
-        if (int e = use_winusb(set.h, f)) return e;
+  // Check everything before anything changes.
+  const Found* wanted = nullptr;
+  if (!id.empty()) {
+    unsigned vid = 0, pid = 0;
+    const bool by_instance = !_strnicmp(id.c_str(), "USB\\", 4);
+    if (!by_instance && (id.size() != 9 || sscanf(id.c_str(), "%4x:%4x", &vid, &pid) != 2)) {
+      fprintf(stderr, "Not a USB ID: %s\n", id.c_str());
+      return 2;
+    }
+    for (const Found& f : all) {
+      if (by_instance ? _stricmp(f.instance.c_str(), id.c_str()) != 0
+                      : f.known->vid != vid || f.known->pid != pid)
+        continue;
+      if (wanted) {
+        fprintf(stderr, "There are several adapters %s. Use the last column of \"list\" instead.\n",
+                id.c_str());
+        return 1;
+      }
+      wanted = &f;
+    }
+    if (!wanted) {
+      fprintf(stderr, "The adapter %s is not plugged in or not supported.\n", id.c_str());
+      return 1;
     }
   }
-  if (!id.empty() && !found) {
-    fprintf(stderr, "The adapter %s is not plugged in or not supported.\n", id.c_str());
-    return 1;
-  }
+  if (!elevated()) return run_elevated(id.empty() ? cmd : cmd + " \"" + id + "\"");
+
+  stop_running();
+  for (Found& f : all)
+    if (f.chosen && &f != wanted)  // only one adapter is used at a time
+      if (int e = restore(set.h, f)) return e;
+  if (int e = forget_unplugged()) return e;
+  for (Found& f : all)
+    if (&f == wanted && !f.chosen) return use_winusb(set.h, f);
   return 0;
 }

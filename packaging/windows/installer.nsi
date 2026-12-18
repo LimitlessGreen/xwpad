@@ -104,9 +104,17 @@ SectionEnd
 Section Uninstall
   SetShellVarContext all
   !insertmacro CloseRunning
+  restore:
   DetailPrint "Restoring the Wi-Fi driver..."
   nsExec::ExecToLog '"$INSTDIR\xwpad.exe" adapter release'
   Pop $0
+  ${If} $0 != 0
+    ; Without xwpad.exe, the driver could only be changed by hand.
+    MessageBox MB_ABORTRETRYIGNORE|MB_ICONEXCLAMATION "The Wi-Fi driver of the adapter could not be restored. Unplug the adapter, plug it in again and retry.$\r$\n$\r$\nIf you ignore this, xwpad is removed and you have to change the driver in Device Manager." /SD IDABORT IDRETRY restore IDIGNORE remove
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+  remove:
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "xwpad"
   DeleteRegKey HKCU "Software\xwpad"
   Delete "$SMPROGRAMS\xwpad.lnk"
