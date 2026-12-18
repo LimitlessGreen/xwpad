@@ -120,9 +120,9 @@ impl App {
         }
         s.peak = (s.peak.0.max(i.lt), s.peak.1.max(i.rt));
         let rising = i.buttons & !s.prev;
-        for b in 0..16 {
+        for (b, count) in s.presses.iter_mut().enumerate() {
             if rising >> b & 1 != 0 {
-                s.presses[b] += 1;
+                *count += 1;
             }
         }
         s.prev = i.buttons;
