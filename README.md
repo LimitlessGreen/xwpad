@@ -6,6 +6,9 @@
 Use Xbox One and Xbox Series controllers over their native radio link with an ordinary USB Wi-Fi adapter, without the
 dedicated wireless dongle. xwpad runs entirely in userspace on Linux and, experimentally, on Windows.
 
+It is not tied to one dongle: two Wi-Fi chips work so far, and more are within reach. One adapter has 16 controller slots,
+twice as many as the official one supports. [More about the potential](#why-an-ordinary-wi-fi-adapter)
+
 ![Developer view with demo data](docs/images/developer-view.png)
 
 ## Features
