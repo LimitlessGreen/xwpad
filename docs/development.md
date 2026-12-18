@@ -59,6 +59,6 @@ Implement the interfaces in `src/core/platform.h` (gamepad, audio source, names,
 ## Updating devourer
 
 1. Check out the new commit in `third_party/devourer`.
-2. Check that the Windows patch still applies by configuring a Windows build.
+2. Check that the patches in `patches/` still apply by configuring a Linux and a Windows build.
 3. Run the tests, then try pairing, rumble and audio with a real controller.
 4. Update the commit in `THIRD_PARTY.md`.

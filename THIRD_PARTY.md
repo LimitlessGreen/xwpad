@@ -7,7 +7,7 @@ GPL-2.0-only, so **the combined program `xwpad` is distributed under GPL-2.0-onl
 
 | Component | License | Use |
 |---|---|---|
-| [devourer](https://github.com/OpenIPC/devourer) at `ae18ffe12653` | GPL-2.0, includes code by Realtek | Wi-Fi driver; patched for Windows, see `patches/` |
+| [devourer](https://github.com/OpenIPC/devourer) at `ae18ffe12653` | GPL-2.0, includes code by Realtek | Wi-Fi driver; patched for the RTL8814AU and for Windows, see `patches/` |
 | [libusb](https://libusb.info) | LGPL-2.1-or-later | USB access, linked dynamically |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | Apache-2.0 or GPL-2.0-or-later, used under the GPL | cryptography |
 | [ViGEmClient](https://github.com/nefarius/ViGEmClient) at `b66d02d57e32` | MIT, © Benjamin Höglinger-Stelzer | virtual gamepad, Windows only |

@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- A USB adapter with the RTL8812AU chip
+- A USB adapter with a [supported chip](../README.md#supported-adapters), for example RTL8812AU or RTL8814AU
 - A C++20 compiler, CMake 3.20 or newer, Ninja, libusb 1.0 and Mbed TLS (2.28 or 3.x)
 - Rust 1.88 or newer for the tray icon and the developer view
 - systemd; PipeWire with `pactl` for headset output; `notify-send` for battery warnings
@@ -48,10 +48,24 @@ new version, run `git submodule update` and start the script again.
 
 GNOME shows the tray icon only with the AppIndicator extension, which Ubuntu includes.
 
-### Using an adapter with another USB ID
+### Using another adapter
 
-Set `XWPAD_VID` and `XWPAD_PID` in `/etc/xwpad/xwpad.conf` and change both IDs in `/etc/udev/rules.d/90-xwpad.rules`.
-Only adapters with the RTL8812AU chip can work.
+xwpad looks for the ASUS USB-AC56 (`0b05:17d2`) by default. For another adapter with a
+[supported chip](../README.md#supported-adapters):
+
+1. Find its USB ID with `lsusb`, for example `0bda:8813` for an RTL8814AU.
+2. Set it in `/etc/xwpad/xwpad.conf`:
+
+   ```sh
+   XWPAD_VID=0bda
+   XWPAD_PID=8813
+   ```
+
+3. Change the IDs in both lines of `/etc/udev/rules.d/90-xwpad.rules`. The `remove` line has them without leading zeros:
+   `ENV{PRODUCT}=="bda/8813/*"`.
+4. Apply the changes with `sudo udevadm control --reload && sudo systemctl restart xwpad`.
+
+Paired controllers reconnect through the new adapter without pairing again.
 
 ## Run without installing
 

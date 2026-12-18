@@ -5,9 +5,8 @@ Look at the messages first: `journalctl -u xwpad -e` on Linux, `%ProgramData%\xw
 ## "Wi-Fi adapter not found"
 
 - Check that `lsusb` lists the adapter. For an ID other than `0b05:17d2`, see
-  [Using an adapter with another USB ID](installation-linux.md#using-an-adapter-with-another-usb-id).
+  [Using another adapter](installation-linux.md#using-another-adapter).
 - On Windows, the adapter must use the WinUSB driver.
-- The RTL8814AU (`0bda:8813`) does not work: its firmware does not start.
 
 ## The adapter no longer works for Wi-Fi
 

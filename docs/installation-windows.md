@@ -38,6 +38,8 @@ Both ways put everything you need into `build-win/package`. The CMake step appli
    author, but still works.
 2. **WinUSB** gives xwpad access to the adapter. Start [Zadig](https://zadig.akeo.ie), enable *Options → List All
    Devices*, select the adapter (for example "802.11n NIC", USB ID `0B05 17D2`) and install WinUSB.
+   For an adapter other than the ASUS USB-AC56, also set its USB ID in the environment variables `XWPAD_VID` and
+   `XWPAD_PID`.
 
 > [!WARNING]
 > Check the USB ID before you replace a driver. The adapter cannot be used for Wi-Fi afterwards. To undo this, uninstall

@@ -18,11 +18,23 @@ dedicated wireless dongle. xwpad runs entirely in userspace on Linux and, experi
 
 ## Requirements
 
-- A USB adapter with the **Realtek RTL8812AU** chip. Tested: ASUS USB-AC56 (`0b05:17d2`)
+- A USB Wi-Fi adapter with one of the [supported chips](#supported-adapters)
 - A controller with Xbox radio: Xbox One or Xbox Series
 - Linux with systemd and PipeWire, or Windows 10/11 with [additional drivers](docs/installation-windows.md)
 
 The adapter cannot be used for Wi-Fi while xwpad is running.
+
+## Supported adapters
+
+| Chip | Status | Tested with |
+|---|---|---|
+| Realtek RTL8812AU | works on Linux, experimental on Windows | ASUS USB-AC56 (`0b05:17d2`) |
+| Realtek RTL8814AU | works on Linux, untested on Windows | one adapter with the USB ID `0bda:8813` |
+| Realtek RTL8811AU, RTL8821AU | untested, may work: they share the driver code of the RTL8812AU | – |
+
+The ASUS USB-AC56 is the default. For any other adapter, [set its USB ID](docs/installation-linux.md#using-another-adapter).
+Other chips, including the Wi-Fi cards built into most computers, are not supported. Please
+[report](https://github.com/LimitlessGreen/xwpad/issues/new/choose) what works for you.
 
 ## Quick start (Ubuntu 24.04)
 

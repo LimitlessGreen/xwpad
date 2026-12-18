@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Xbox One and Series controllers over the RTL8812AU: pairing, inputs, rumble, authentication and encryption
+- Xbox One and Series controllers over the RTL8812AU and RTL8814AU: pairing, inputs, rumble, authentication and encryption
 - Up to 16 slots, automatic choice of the quietest channel
 - Headset output, battery level, switching off, motor test
 - Linux: systemd service, PipeWire devices, `xwpadctl`, tray icon

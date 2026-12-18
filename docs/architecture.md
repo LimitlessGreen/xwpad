@@ -5,7 +5,7 @@ the controller protocol, and a thin platform layer connects it to the operating 
 
 ```mermaid
 flowchart LR
-  C[Controllers] <-- 5 GHz --> A[RTL8812AU]
+  C[Controllers] <-- 5 GHz --> A[RTL8812AU / RTL8814AU]
   A <-- libusb --> D[devourer]
   D <--> R[Radio]
   R <--> H[Hub]

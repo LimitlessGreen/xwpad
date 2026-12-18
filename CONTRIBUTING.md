@@ -4,7 +4,7 @@ Thank you for your interest in xwpad. Bug reports, results with other hardware, 
 
 ## Reports
 
-Use the issue templates. Results with other RTL8812AU adapters or controller models are useful even if everything works.
+Use the issue templates. Results with other adapters or controller models are useful even if everything works.
 
 ## Changes
 
