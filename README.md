@@ -39,40 +39,38 @@ There is room for much more:
 Do you have another adapter or a pile of controllers? [Test results](docs/adapters.md) are the most useful contribution right
 now.
 
-## Requirements
+## Getting started
 
-- A USB Wi-Fi adapter with one of the [supported chips](#supported-adapters)
-- A controller with Xbox radio: Xbox One or Xbox Series
-- Linux with systemd and PipeWire, or Windows 10/11 with [additional drivers](docs/installation-windows.md)
+You need a controller with Xbox radio (Xbox One or Xbox Series) and a USB Wi-Fi adapter with one of the
+[supported chips](#supported-adapters).
 
-The adapter cannot be used for Wi-Fi while xwpad is running.
+1. **Download** the file for your system from the [latest release](https://github.com/LimitlessGreen/xwpad/releases/latest):
+
+   | System | File | How to install it |
+   |---|---|---|
+   | Windows 10/11 (experimental) | `xwpad-…-setup.exe` | open it, see [the note about the warning](docs/installation-windows.md#install) |
+   | Ubuntu 22.04+, Debian 13+, Mint | `xwpad_…_amd64.deb` | open it, or `sudo apt install ./xwpad_*.deb` |
+   | Fedora | `xwpad-….x86_64.rpm` | open it, or `sudo dnf install ./xwpad-*.rpm` |
+   | Arch Linux | `xwpad-…-x86_64.pkg.tar.zst` | `sudo pacman -U xwpad-*.pkg.tar.zst` |
+
+2. **Open xwpad** from the application menu, plug in the adapter and click *Use this adapter*.
+3. Click **Pair a controller** and follow the two steps in the window. From then on, switching the controller on is enough.
+
+![The xwpad window](docs/images/app.png)
+
+While xwpad uses the adapter, it cannot be used for Wi-Fi. *Give adapter back to Wi-Fi* undoes this.
 
 ## Supported adapters
 
 | Chip | Status | Tested with |
 |---|---|---|
 | Realtek RTL8812AU | works on Linux, experimental on Windows | ASUS USB-AC56 (`0b05:17d2`) |
-| Realtek RTL8814AU | works on Linux, untested on Windows | one adapter with the USB ID `0bda:8813` |
+| Realtek RTL8814AU | works on Linux, starts on Windows, not tried there with a controller | one adapter with the USB ID `0bda:8813` |
 | Realtek RTL8811AU, RTL8821AU | untested, may work: they share the driver code of the RTL8812AU | – |
 
-The ASUS USB-AC56 is the default. For any other adapter, set its USB ID, see the instructions for
-[Linux](docs/installation-linux.md#using-another-adapter) and [Windows](docs/installation-windows.md#2-install-the-drivers).
-Other chips, including the Wi-Fi cards built into most computers, are not supported. Please
+xwpad recognizes [these USB IDs](packaging/adapters.txt) and shows matching adapters by itself. Other chips, including the
+Wi-Fi cards built into most computers, are not supported. Please
 [report](https://github.com/LimitlessGreen/xwpad/issues/new/choose) what works for you.
-
-## Quick start (Ubuntu 24.04)
-
-```sh
-sudo apt install git cmake ninja-build g++ pkg-config libusb-1.0-0-dev libmbedtls-dev rustup
-rustup default stable
-git clone https://github.com/LimitlessGreen/xwpad.git
-cd xwpad
-git submodule update --init
-packaging/linux/install.sh
-xwpadctl pair     # then hold the pair button on the controller for 3 seconds
-```
-
-See [Installation on Linux](docs/installation-linux.md) for other distributions, updating and removing.
 
 ## Documentation
 

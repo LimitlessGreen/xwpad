@@ -47,6 +47,7 @@ install -Dm755 -t "$STAGE/usr/bin" $src/xwpadctl "$build/tray/release/xwpad-tray
 install -Dm644 -t "$lib/systemd/system" $src/xwpad.service $src/xwpad-resume.service $src/xwpad-standby.service
 install -Dm644 -t "$lib/systemd/user" $src/xwpad-audio.service
 install -Dm644 -t "$STAGE/usr/share/applications" $src/xwpad-app.desktop $src/xwpad-dev.desktop
+install -Dm644 packaging/icon.svg "$STAGE/usr/share/icons/hicolor/scalable/apps/xwpad.svg"
 install -Dm644 -t "$STAGE/usr/share/polkit-1/actions" $src/io.github.limitlessgreen.xwpad.policy
 install -Dm644 -t "$STAGE/usr/share/doc/xwpad" README.md THIRD_PARTY.md CHANGELOG.md
 install -Dm644 LICENSE "$STAGE/usr/share/doc/xwpad/copyright"

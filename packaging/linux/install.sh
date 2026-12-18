@@ -12,6 +12,7 @@ units=/etc/systemd/system
 user_units=$HOME/.config/systemd/user
 policy=/usr/share/polkit-1/actions/io.github.limitlessgreen.xwpad.policy
 autostart=$HOME/.config/autostart
+icon=$HOME/.local/share/icons/hicolor/scalable/apps/xwpad.svg
 applications=$HOME/.local/share/applications
 system_services=(xwpad.service xwpad-resume.service xwpad-standby.service)
 
@@ -26,7 +27,7 @@ uninstall() {
   pkill -x xwpad-tray || true
   rm -f "$user_units/xwpad-audio.service" "$autostart/xwpad-tray.desktop" \
     "$applications/xwpad-tray.desktop" "$applications/xwpad-dev.desktop" \
-    "$applications/xwpad-app.desktop"
+    "$applications/xwpad-app.desktop" "$icon"
   sudo rm -f "$lib/xwpad" "$lib/xwpad-run" "$lib/xwpad-audio" "$lib/xwpad-adapter" "$lib/adapters.txt" \
     "$lib/90-xwpad.rules.in" "$policy" "$bin/xwpadctl" "$bin/xwpad-tray" "$bin/xwpad-app" "$bin/xwpad-dev" \
     "${system_services[@]/#/$units/}" /etc/udev/rules.d/90-xwpad.rules
@@ -59,6 +60,7 @@ install_files() {
   sudo install -m644 "${system_services[@]}" "$units/"
   install -Dm644 xwpad-audio.service "$user_units/xwpad-audio.service"
   install -Dm644 xwpad-tray.desktop "$autostart/xwpad-tray.desktop"
+  install -Dm644 ../icon.svg "$icon"
   install -Dm644 xwpad-app.desktop "$applications/xwpad-app.desktop"
   rm -f "$applications/xwpad-tray.desktop" # replaced by xwpad-app
   install -Dm644 xwpad-dev.desktop "$applications/xwpad-dev.desktop"

@@ -151,6 +151,23 @@ static void set_autostart(bool on) {
   RegCloseKey(k);
 }
 
+// An installed xwpad starts at sign-in from its first start on, so that controllers simply work.
+// The menu can switch this off for good.
+static void autostart_once() {
+  wchar_t exe[MAX_PATH];
+  GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  const std::wstring self = exe;
+  const std::wstring uninstaller = self.substr(0, self.find_last_of(L'\\') + 1) + L"uninstall.exe";
+  if (GetFileAttributesW(uninstaller.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+  HKEY k;
+  DWORD disposition = 0;
+  if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\xwpad", 0, nullptr, 0, KEY_WRITE, nullptr, &k,
+                      &disposition))
+    return;
+  RegCloseKey(k);
+  if (disposition == REG_CREATED_NEW_KEY) set_autostart(true);
+}
+
 static void tray(DWORD op, const wchar_t* tip = nullptr, const std::wstring* title = nullptr,
                  const std::wstring* text = nullptr) {
   NOTIFYICONDATAW n{};
@@ -305,7 +322,13 @@ static bool start_program(const wchar_t* name) {
 
 int main(int c, char** v) {
   if (c > 1 && std::string(v[1]) == "adapter") return adapter_main(c - 1, v + 1);
+  // Before opening the log, which belongs to the instance that is already running.
+  HANDLE once = CreateMutexW(nullptr, TRUE, L"Local\\xwpad");
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    return 1;
+  }
   console_or_log();
+  if (!getenv("DEVOURER_LOG_LEVEL")) _putenv("DEVOURER_LOG_LEVEL=warn");
   uint8_t chan = 0;
   bool p = false;
   int o;  // chan 0 = automatic
@@ -323,11 +346,6 @@ int main(int c, char** v) {
       }
     } else
       return 2;
-  }
-  HANDLE once = CreateMutexW(nullptr, TRUE, L"Local\\xwpad");
-  if (GetLastError() == ERROR_ALREADY_EXISTS) {
-    say("xwpad is already running");
-    return 1;
   }
   timeBeginPeriod(1);  // otherwise Sleep/sleep_for have a 15.6 ms granularity, but gamepads are
                        // polled every 4 ms
@@ -376,6 +394,7 @@ int main(int c, char** v) {
   win = CreateWindowW(L"xwpad", L"xwpad", 0, 0, 0, 0, 0, nullptr, nullptr, wc.hInstance,
                       nullptr);  // invisible, only receives messages
   tray(NIM_ADD);
+  autostart_once();
   say("ready, use the notification area icon");
   std::thread pads([] {
     while (!stop) {

@@ -4,7 +4,7 @@
 
 Pair each controller once:
 
-1. Run `xwpadctl pair` or choose *Pair a controller…* in the tray menu.
+1. Click *Pair a controller* in the xwpad window or the tray menu, or run `xwpadctl pair`.
 2. Switch the controller on and hold its pair button for 3 seconds, until the Xbox button flashes quickly.
 
 Pairing mode ends after one controller or after 2 minutes. `xwpadctl pair off` ends it early. From then on, switching the
@@ -28,6 +28,7 @@ change.
 | `xwpadctl off [ID]` | switch off one controller or all of them |
 | `xwpadctl motor-test` | run all motors in turn |
 | `xwpadctl test-tone` | play a tone on all connected headsets |
+| `xwpadctl adapter` | list supported adapters, see [Choosing the adapter](installation-linux.md#choosing-the-adapter) |
 | `xwpadctl channel N` | move to another radio channel |
 
 On Windows, the same functions are in the menu of the notification area icon, except for the channel.

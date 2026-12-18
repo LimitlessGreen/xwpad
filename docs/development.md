@@ -51,6 +51,12 @@ Neither needs hardware. Changes to radio timing must also be tried with a real c
 Frame logs contain radio addresses and can contain frames from other networks. Do not attach them to public issues without
 checking them.
 
+## Packages and releases
+
+`scripts/build-linux-packages.sh` and `scripts/build-windows-installer.sh` build the packages into `dist/`. Pushing a tag such as
+`v0.1.0`, which has to match the version in `CMakeLists.txt`, makes the release workflow build everything and create a
+**draft** release. Try the files, then publish the draft on GitHub.
+
 ## Porting to another platform
 
 Implement the interfaces in `src/core/platform.h` (gamepad, audio source, names, battery) and a `main` function.

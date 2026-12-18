@@ -6,10 +6,17 @@ license = "GPL-2.0-or-later"
 publish = false
 
 [dependencies]
-eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+eframe = { version = "0.38.1", default-features = false, features = ["default_fonts"] }
 egui_plot = "0.39.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11"] }
+
+# Direct3D 12 comes with a software renderer, OpenGL is missing without a proper graphics driver.
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu"] }
 
 [profile.release]
 opt-level = 2

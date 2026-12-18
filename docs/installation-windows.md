@@ -1,54 +1,37 @@
 # Installation on Windows
 
-Windows support is **experimental**. Pairing, inputs, rumble and battery level worked on Windows 11 with an
-earlier version. The current version builds, and its offline tests pass under Wine, but it has not been tried on Windows
-with a controller yet. There are no ready-made downloads, so you need to build xwpad yourself.
+Windows support is **experimental**. Pairing, inputs, rumble and battery level worked on Windows 11 with an earlier version.
+With the current version, the installer, the choice of the adapter and the start of the radio were tested on Windows 11, but
+not yet a controller.
 
-## 1. Build
+## Install
 
-### With MSYS2
+1. Download `xwpad-…-setup.exe` from the [latest release](https://github.com/LimitlessGreen/xwpad/releases/latest) and open it.
+2. Windows may show *Windows protected your PC*, because the installer has no paid code signature. Check that you downloaded
+   it from the page above, then click *More info* and *Run anyway*.
+3. At the end, the xwpad window opens. Plug in the adapter, click *Use this adapter* and allow the change.
+4. Click *Pair a controller* and follow the steps. Remove the controller from the Bluetooth settings if it was used that way
+   before.
 
-Install [MSYS2](https://www.msys2.org), open the **UCRT64** shell and run:
+xwpad then shows an icon in the notification area and starts when you sign in, which you can switch off in its menu.
 
-```sh
-pacman -S git mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,libusb,mbedtls,rust}
-git clone https://github.com/LimitlessGreen/xwpad.git
-cd xwpad
-git submodule update --init
-cmake -S . -B build-win -G Ninja
-cmake --build build-win --target xwpad
-cargo build --release --manifest-path apps/devgui/Cargo.toml    # optional developer view
+### What the installer changes
+
+- It installs xwpad and, unless it is already there, the driver [ViGEmBus](https://github.com/nefarius/ViGEmBus) 1.22.0,
+  which provides the virtual gamepads. The driver is signed but no longer developed by its author.
+- *Use this adapter* gives the adapter the driver **WinUSB**, which is part of Windows. Tools such as Zadig are not needed. The
+  adapter cannot be used for Wi-Fi until you click *Restore Wi-Fi driver*.
+
+Uninstalling xwpad in the Windows settings restores the Wi-Fi driver. ViGEmBus stays, because other programs may use it, and
+can be uninstalled separately.
+
+### In a terminal
+
+```bat
+xwpad adapter list
+xwpad adapter use 0bda:8813
+xwpad adapter release
 ```
-
-### Cross-compile on Linux
-
-```sh
-sudo apt install mingw-w64 ninja-build cmake pkg-config curl zstd
-scripts/fetch-windows-sysroot.sh ~/xwpad-sysroot
-cmake -S . -B build-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DWIN_SYSROOT=$HOME/xwpad-sysroot
-cmake --build build-win --target xwpad
-```
-
-Both ways put everything you need into `build-win/package`. The CMake step applies a small
-[patch](../patches/devourer-winusb-zlp.patch) to the devourer submodule, without which sending fails under WinUSB.
-
-## 2. Install the drivers
-
-1. **ViGEmBus** provides the virtual gamepad: `winget install ViGEm.ViGEmBus`. The driver is no longer developed by its
-   author, but still works.
-2. **WinUSB** gives xwpad access to the adapter. Start [Zadig](https://zadig.akeo.ie), enable *Options → List All
-   Devices*, select the adapter (for example "802.11n NIC", USB ID `0B05 17D2`) and install WinUSB.
-   For an adapter other than the ASUS USB-AC56, also set its USB ID in the environment variables `XWPAD_VID` and
-   `XWPAD_PID`.
-
-> [!WARNING]
-> Check the USB ID before you replace a driver. The adapter cannot be used for Wi-Fi afterwards. To undo this, uninstall
-> the device in Device Manager together with its driver and plug it in again.
-
-## 3. Run
-
-Start `xwpad.exe`. It shows an icon in the notification area with pairing, battery level, switching off and *Start at
-sign-in*. Remove the controller from the Bluetooth settings if it was used that way before.
 
 ## Headset output
 
@@ -61,3 +44,30 @@ device in [`audio.conf`](configuration.md#windows); the default output is used o
 - Games see an Xbox 360 controller through XInput, which has no trigger motors and no Share button.
 - XInput supports four controllers.
 - The adapter sometimes fails to start after a restart of xwpad. Unplug it and plug it in again.
+
+## Build it yourself
+
+On Linux, this builds the same installer as the releases:
+
+```sh
+sudo apt install mingw-w64 nsis ninja-build cmake pkg-config curl zstd
+rustup target add x86_64-pc-windows-gnu
+scripts/fetch-windows-sysroot.sh ~/xwpad-sysroot
+WIN_SYSROOT=~/xwpad-sysroot scripts/build-windows-installer.sh
+```
+
+On Windows, install [MSYS2](https://www.msys2.org), open the **UCRT64** shell and run:
+
+```sh
+pacman -S git mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,libusb,mbedtls,rust}
+git clone https://github.com/LimitlessGreen/xwpad.git
+cd xwpad
+git submodule update --init
+cmake -S . -B build-win -G Ninja
+cmake --build build-win --target xwpad
+cargo build --release --manifest-path apps/devgui/Cargo.toml
+```
+
+Copy `xwpad-app.exe` and `xwpad-dev.exe` next to `xwpad.exe` in `build-win/package`. ViGEmBus has to be installed separately.
+The CMake step applies a small [patch](../patches/devourer-winusb-zlp.patch) to the devourer submodule, without which sending
+fails under WinUSB.
