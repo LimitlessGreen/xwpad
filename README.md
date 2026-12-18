@@ -16,6 +16,26 @@ dedicated wireless dongle. xwpad runs entirely in userspace on Linux and, experi
 - Battery level, pairing and power-off from the tray or the command line
 - Developer view with inputs, latency, radio statistics and motor tests
 
+## Why an ordinary Wi-Fi adapter?
+
+| | Xbox Wireless Adapter | xwpad |
+|---|---|---|
+| Controllers on one adapter | [up to 8](https://www.microsoft.com/en-us/d/xbox-wireless-adapter-for-windows/91dqrb97l130) | 16 slots, tested with two |
+| Hardware | one dedicated dongle | ordinary Wi-Fi adapters, two chips tested so far |
+| Software | closed driver for Windows | open source, in userspace, for Linux and experimentally Windows |
+
+There is room for much more:
+
+- **More adapters.** [devourer](https://github.com/OpenIPC/devourer), the driver underneath, also supports newer chips such
+  as the RTL8812BU, RTL8812CU and RTL8812EU, and Wi-Fi 6 chips such as the RTL8832CU. xwpad does not build or support them
+  yet, but the radio code is separate from the controller code.
+- **More controllers.** 16 is a constant in the code, not a limit of the radio protocol we know of. How many work well at
+  the same time is still to be measured. Headset audio needs far more airtime than inputs and will set the limit first.
+- **More insight.** Because everything runs in userspace, latency, signal and losses of every controller are visible.
+
+Do you have another adapter or a pile of controllers? [Test results](docs/adapters.md) are the most useful contribution right
+now.
+
 ## Requirements
 
 - A USB Wi-Fi adapter with one of the [supported chips](#supported-adapters)
@@ -58,7 +78,8 @@ See [Installation on Linux](docs/installation-linux.md) for other distributions,
 | [Installation on Windows](docs/installation-windows.md) | [Protocol notes](docs/protocol.md) |
 | [Usage](docs/usage.md) | [Diagnostics interface](docs/diagnostics.md) |
 | [Configuration](docs/configuration.md) | [Development](docs/development.md) |
-| [Troubleshooting](docs/troubleshooting.md) | [Contributing](CONTRIBUTING.md) |
+| [Troubleshooting](docs/troubleshooting.md) | [Adapter notes](docs/adapters.md) |
+| | [Contributing](CONTRIBUTING.md) |
 
 ## Status
 

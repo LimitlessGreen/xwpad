@@ -14,4 +14,5 @@
 - [Architecture](architecture.md): modules, threads, data flow
 - [Protocol notes](protocol.md): what we know about the radio link and GIP
 - [Diagnostics interface](diagnostics.md): JSON stream and commands
+- [Adapter notes](adapters.md): test results and findings per chip
 - [Development](development.md): building, testing, tools, porting
