@@ -110,23 +110,24 @@ index f96d845..9556dd0 100644
      _logger->info("8814A auto-LLT pre  REG_AUTO_LLT=0x{:08x}", llt);
      _device.rtw_write32(REG_AUTO_LLT_8814A, llt | AUTO_INIT_LLT_BIT);
 diff --git a/src/jaguar1/RtlJaguarDevice.cpp b/src/jaguar1/RtlJaguarDevice.cpp
-index 46f8eee..d80487c 100644
+index 46f8eee..0e8fc55 100644
 --- a/src/jaguar1/RtlJaguarDevice.cpp
 +++ b/src/jaguar1/RtlJaguarDevice.cpp
-@@ -145,6 +145,12 @@ void RtlJaguarDevice::InitWrite(SelectedChannel channel) {
+@@ -145,6 +145,13 @@ void RtlJaguarDevice::InitWrite(SelectedChannel channel) {
     * DEVOURER_DIS_CCA. Always applied — the enable path is what programs
     * the BB EDCCA thresholds off their parked never-trigger table value. */
    SetCcaMode(_cfg.tuning.disable_cca);
-+  /* The 8814A ignores the descriptor's DATA_RETRY_LIMIT and uses REG_RETRY_LIMIT
-+   * (48/48 from the MAC table), so tx.retry_limit has to go there. */
-+  if (_eepromManager->version_id.ICType == CHIP_8814A && _cfg.tx.retry_limit > 0) {
++  /* build_tx_block puts no DATA_RETRY_LIMIT into the descriptor on the 8814A, so
++   * tx.retry_limit goes into REG_RETRY_LIMIT (48/48 from the MAC table). Zero
++   * means no retries there as well (measured). */
++  if (_eepromManager->version_id.ICType == CHIP_8814A) {
 +    const uint8_t n = static_cast<uint8_t>(_cfg.tx.retry_limit & 0x3f);
 +    _device.rtw_write16(0x042A, static_cast<uint16_t>(n | (n << 8)));
 +  }
    /* ACK window (DEVOURER_ACK_TIMEOUT_US): one library default on every
     * generation — see the DeviceConfig field doc. */
    _device.rtw_write8(0x0640, static_cast<uint8_t>(
-@@ -1620,7 +1626,8 @@ size_t RtlJaguarDevice::build_tx_block(const uint8_t *packet, size_t length,
+@@ -1620,7 +1627,8 @@ size_t RtlJaguarDevice::build_tx_block(const uint8_t *packet, size_t length,
     * unicast report read as a group frame; the MAC takes the ACK decision
     * from addr1 either way (measured: same delivery and retries). The 8814A
     * and 8821A keep the constant 1: unmeasured there. */
@@ -136,7 +137,7 @@ index 46f8eee..d80487c 100644
    SET_TX_DESC_BMC_8812(
        usb_frame, !is_8812 || (real_packet_length >= 10 &&
                                (packet[radiotap_length + 4] & 0x01)) ? 1 : 0);
-@@ -2064,17 +2071,21 @@ void RtlJaguarDevice::start_rx_loop(Action_ParsedRadioPacket packetProcessor, bo
+@@ -2064,17 +2072,21 @@ void RtlJaguarDevice::start_rx_loop(Action_ParsedRadioPacket packetProcessor, bo
          if (_cfg.tuning.cfo_track)
            _cfo.add(p.RxAtrib.cfo_tail); /* closed-loop CFO input (#217) */
        }

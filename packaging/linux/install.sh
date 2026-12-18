@@ -41,6 +41,24 @@ build() {
   cargo build --release --locked --manifest-path "$root/apps/devgui/Cargo.toml"
 }
 
+# Reads a USB ID from xwpad.conf: usb_id <variable> <default>
+usb_id() {
+  local id
+  id=$(sed -n "s/^$1=[\"']\\{0,1\\}\\([0-9A-Fa-f]\\{4\\}\\)[\"']\\{0,1\\}[[:space:]]*\$/\\1/p" "${conf:-/etc/xwpad/xwpad.conf}" | tail -n1)
+  id=${id:-$2}
+  echo "${id,,}"
+}
+
+# The udev rules for the adapter set in xwpad.conf. PRODUCT has the IDs without leading zeros.
+udev_rules() {
+  local vid pid
+  vid=$(usb_id XWPAD_VID 0b05)
+  pid=$(usb_id XWPAD_PID 17d2)
+  sed -e "s/(ASUS USB-AC56, 0b05:17d2)/($vid:$pid)/" \
+    -e "s/\"0b05\"/\"$vid\"/; s/\"17d2\"/\"$pid\"/" \
+    -e "s|b05/17d2|$(printf '%x/%x' "0x$vid" "0x$pid")|" 90-xwpad.rules
+}
+
 install_files() {
   sudo install -d "$lib" /etc/xwpad
   # Replace the binary by renaming, so that this also works while it is running.
@@ -52,7 +70,7 @@ install_files() {
   [ -f /etc/xwpad/names.conf ] || sudo install -m644 names.conf /etc/xwpad/names.conf
   [ -f /etc/xwpad/xwpad.conf ] || sudo install -m644 xwpad.conf /etc/xwpad/xwpad.conf
   sudo install -m644 "${system_services[@]}" "$units/"
-  sudo install -m644 90-xwpad.rules /etc/udev/rules.d/
+  udev_rules | sudo tee /etc/udev/rules.d/90-xwpad.rules >/dev/null
   install -Dm644 xwpad-audio.service "$user_units/xwpad-audio.service"
   install -Dm644 xwpad-tray.desktop "$autostart/xwpad-tray.desktop"
   install -Dm644 xwpad-tray.desktop "$applications/xwpad-tray.desktop"

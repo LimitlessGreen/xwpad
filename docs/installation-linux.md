@@ -61,9 +61,7 @@ xwpad looks for the ASUS USB-AC56 (`0b05:17d2`) by default. For another adapter 
    XWPAD_PID=8813
    ```
 
-3. Change the IDs in both lines of `/etc/udev/rules.d/90-xwpad.rules`. The `remove` line has them without leading zeros:
-   `ENV{PRODUCT}=="bda/8813/*"`.
-4. Apply the changes with `sudo udevadm control --reload && sudo systemctl restart xwpad`.
+3. Run `packaging/linux/install.sh` again. It restarts the service and sets up the automatic start for this adapter.
 
 Paired controllers reconnect through the new adapter without pairing again.
 
@@ -75,7 +73,11 @@ packaging/linux/xwpad-run -p -v
 ```
 
 `-p` starts in pairing mode, `-v` prints statistics. Press Ctrl+C to stop; the adapter is then returned to its kernel
-driver.
+driver. `/etc/xwpad/xwpad.conf` is not read here. For another adapter, put its USB ID in front of the command:
+
+```sh
+XWPAD_VID=0bda XWPAD_PID=8813 packaging/linux/xwpad-run -p -v
+```
 
 ## Uninstall
 

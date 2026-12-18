@@ -55,7 +55,8 @@ The adapter cannot be used for Wi-Fi while xwpad is running.
 | Realtek RTL8814AU | works on Linux, untested on Windows | one adapter with the USB ID `0bda:8813` |
 | Realtek RTL8811AU, RTL8821AU | untested, may work: they share the driver code of the RTL8812AU | – |
 
-The ASUS USB-AC56 is the default. For any other adapter, [set its USB ID](docs/installation-linux.md#using-another-adapter).
+The ASUS USB-AC56 is the default. For any other adapter, set its USB ID, see the instructions for
+[Linux](docs/installation-linux.md#using-another-adapter) and [Windows](docs/installation-windows.md#2-install-the-drivers).
 Other chips, including the Wi-Fi cards built into most computers, are not supported. Please
 [report](https://github.com/LimitlessGreen/xwpad/issues/new/choose) what works for you.
 
