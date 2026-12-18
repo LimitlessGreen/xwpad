@@ -1,0 +1,10 @@
+[Unit]
+Description=Switch Xbox controllers off before standby (xwpad)
+Before=sleep.target
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/local/bin/xwpadctl off
+
+[Install]
+WantedBy=sleep.target

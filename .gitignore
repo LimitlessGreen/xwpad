@@ -1,0 +1,6 @@
+/build*/
+/captures/
+target/
+__pycache__/
+*.pcap
+*.log

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=xwpad
+Comment=Connected Xbox controllers, battery level and pairing
+Exec=/usr/local/bin/xwpad-tray
+Icon=input-gaming
+Categories=Utility;
+X-GNOME-Autostart-enabled=true

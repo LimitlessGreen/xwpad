@@ -1,0 +1,62 @@
+# xwpad
+
+[![CI](https://github.com/LimitlessGreen/xwpad/actions/workflows/ci.yml/badge.svg)](https://github.com/LimitlessGreen/xwpad/actions/workflows/ci.yml)
+[![License: GPL v2](https://img.shields.io/badge/license-GPL--2.0-blue.svg)](LICENSE)
+
+Use Xbox One and Xbox Series controllers over their native radio link with an ordinary USB Wi-Fi adapter, without the
+dedicated wireless dongle. xwpad runs entirely in userspace on Linux and, experimentally, on Windows.
+
+![Developer view with demo data](docs/images/developer-view.png)
+
+## Features
+
+- Several controllers on one adapter (16 slots, tested with two)
+- Rumble, including the trigger motors through the test tools
+- Headset output through the 3.5 mm jack, offered as a PipeWire device on Linux
+- Battery level, pairing and power-off from the tray or the command line
+- Developer view with inputs, latency, radio statistics and motor tests
+
+## Requirements
+
+- A USB adapter with the **Realtek RTL8812AU** chip. Tested: ASUS USB-AC56 (`0b05:17d2`)
+- A controller with Xbox radio: Xbox One or Xbox Series
+- Linux with systemd and PipeWire, or Windows 10/11 with [additional drivers](docs/installation-windows.md)
+
+The adapter cannot be used for Wi-Fi while xwpad is running.
+
+## Quick start (Ubuntu 24.04)
+
+```sh
+sudo apt install git cmake ninja-build g++ pkg-config libusb-1.0-0-dev libmbedtls-dev rustup
+rustup default stable
+git clone https://github.com/LimitlessGreen/xwpad.git
+cd xwpad
+git submodule update --init
+packaging/linux/install.sh
+xwpadctl pair     # then hold the pair button on the controller for 3 seconds
+```
+
+See [Installation on Linux](docs/installation-linux.md) for other distributions, updating and removing.
+
+## Documentation
+
+| For users | For developers |
+|---|---|
+| [Installation on Linux](docs/installation-linux.md) | [Architecture](docs/architecture.md) |
+| [Installation on Windows](docs/installation-windows.md) | [Protocol notes](docs/protocol.md) |
+| [Usage](docs/usage.md) | [Diagnostics interface](docs/diagnostics.md) |
+| [Configuration](docs/configuration.md) | [Development](docs/development.md) |
+| [Troubleshooting](docs/troubleshooting.md) | [Contributing](CONTRIBUTING.md) |
+
+## Status
+
+xwpad is young software and has been tested with very little hardware. Reports about other adapters and controllers are
+welcome. Known gaps: no microphone input, and games cannot address the trigger motors yet.
+
+## License and legal
+
+The combined program is distributed under the [GNU GPL, version 2](LICENSE). See [THIRD_PARTY.md](THIRD_PARTY.md) for
+components and their licenses, and [Legal notes](docs/legal.md) for radio regulations and interoperability.
+
+xwpad is an unofficial project for using your own controllers. It is not affiliated with, endorsed by or supported by
+Microsoft. Xbox is a trademark of the Microsoft group of companies.

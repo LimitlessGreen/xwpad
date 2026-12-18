@@ -1,0 +1,10 @@
+[Unit]
+Description=Controller headsets as output devices (xwpad)
+After=pipewire-pulse.service
+
+[Service]
+ExecStart=/usr/local/lib/xwpad/xwpad-audio
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

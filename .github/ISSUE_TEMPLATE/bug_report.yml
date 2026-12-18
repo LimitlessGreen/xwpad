@@ -1,0 +1,38 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens?
+      description: Please also say what you expected and how to reproduce it.
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Wi-Fi adapter
+      placeholder: ASUS USB-AC56, 0b05:17d2
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Controller model
+      placeholder: Xbox Series controller, model 1914
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and xwpad commit
+      placeholder: Ubuntu 24.04, 1a2b3c4
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages
+      description: "Linux: `journalctl -u xwpad -b`. Windows: `%ProgramData%\\xwpad\\xwpad.log`. Remove radio addresses if you prefer."
+      render: text

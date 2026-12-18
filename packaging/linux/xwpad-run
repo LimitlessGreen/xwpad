@@ -1,0 +1,51 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Usage: xwpad-run [xwpad options]
+# Detaches the Wi-Fi adapter from its kernel driver, runs xwpad and gives the adapter back afterwards.
+# Used by xwpad.service and for running xwpad by hand. Settings: XWPAD_* variables, see docs/configuration.md.
+set -u
+
+here=$(dirname "$(realpath "$0")")
+xwpad=$here/xwpad
+[ -x "$xwpad" ] || xwpad=$here/../../build/xwpad
+vid=${XWPAD_VID:-0b05}
+pid=${XWPAD_PID:-17d2}
+as_root=()
+[ "$(id -u)" = 0 ] || as_root=(sudo)
+
+if [ -z "${XWPAD_SERVICE:-}" ] && systemctl -q is-active xwpad 2>/dev/null; then
+  echo "xwpad is already running as a service, stop it with: sudo systemctl stop xwpad" >&2
+  exit 1
+fi
+
+device=
+for d in /sys/bus/usb/devices/*; do
+  if [ -f "$d/idVendor" ] && [ "$(<"$d/idVendor"):$(<"$d/idProduct")" = "$vid:$pid" ]; then
+    device=$d
+    break
+  fi
+done
+if [ -z "$device" ]; then
+  echo "Wi-Fi adapter $vid:$pid not found" >&2
+  # The udev rule starts the service again as soon as the adapter is plugged in.
+  [ -n "${XWPAD_SERVICE:-}" ] && exit 0
+  exit 1
+fi
+
+interface=$(basename "$device"):1.0
+driver=
+if [ -e "$device/$interface/driver" ]; then
+  driver=$(realpath "$device/$interface/driver")
+  echo "$interface" | "${as_root[@]}" tee "$driver/unbind" >/dev/null && sleep 1
+fi
+"${as_root[@]}" modprobe uinput
+
+mapfile -t settings < <(env | grep '^XWPAD_')
+trap : INT TERM
+"${as_root[@]}" env DEVOURER_LOG_LEVEL=warn "${settings[@]}" "$xwpad" "$@"
+status=$?
+
+if [ -n "$driver" ] && ! echo "$interface" | "${as_root[@]}" tee "$driver/bind" >/dev/null 2>&1; then
+  echo "Unplug the adapter and plug it in again to use it for Wi-Fi." >&2
+fi
+exit $status

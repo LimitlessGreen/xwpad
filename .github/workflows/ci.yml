@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libusb-1.0-0-dev libmbedtls-dev
+      - run: cmake -S . -B build -G Ninja
+      - run: cmake --build build
+      - run: cmake --build build --target check
+
+  windows:
+    name: Windows (cross build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build mingw-w64 zstd
+      - run: scripts/fetch-windows-sysroot.sh "$RUNNER_TEMP/sysroot"
+      - run: >
+          cmake -S . -B build-win -G Ninja
+          -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DWIN_SYSROOT="$RUNNER_TEMP/sysroot"
+      - run: cmake --build build-win
+
+  apps:
+    name: Rust (${{ matrix.app }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        app: [tray, devgui]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --locked -- -D warnings
+      - run: cargo build --locked
+
+  lint:
+    name: Format and scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y clang-format-18 shellcheck
+      - run: clang-format-18 --dry-run --Werror src/*/*.cpp src/*/*.h tests/*.cpp
+      - run: shellcheck -S warning packaging/linux/{xwpad-run,xwpad-audio,xwpadctl,install.sh} scripts/*.sh
+      - run: python3 -m py_compile tools/*.py

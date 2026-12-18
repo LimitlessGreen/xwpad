@@ -1,0 +1,8 @@
+[submodule "third_party/devourer"]
+	path = third_party/devourer
+	url = https://github.com/OpenIPC/devourer.git
+	# The Windows build applies patches/devourer-winusb-zlp.patch to the working tree.
+	ignore = dirty
+[submodule "third_party/ViGEmClient"]
+	path = third_party/ViGEmClient
+	url = https://github.com/nefarius/ViGEmClient.git

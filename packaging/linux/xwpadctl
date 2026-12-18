@@ -1,0 +1,71 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Controls a running xwpad.
+set -u
+shopt -s nullglob
+run=${XWPAD_RUN:-/run/xwpad}
+
+usage() {
+  cat <<'TEXT'
+Usage: xwpadctl COMMAND
+
+  status        list connected controllers and their battery level
+  pair          enter pairing mode for 120 seconds (one controller)
+  pair off      leave pairing mode
+  off [ID]      switch off one controller, or all of them
+  motor-test    run all motors in turn
+  test-tone     play a tone on all connected headsets
+  channel N     move to another radio channel (36, 40, 44 or 48)
+TEXT
+}
+
+status() {
+  local found='' f id slot name level kind battery
+  for f in "$run"/*.connected; do
+    read -r slot name <"$f" || continue
+    found=1
+    id=$(basename "$f" .connected)
+    battery="battery unknown"
+    if [ -f "$run/$id.battery" ] && read -r level kind _ <"$run/$id.battery"; then
+      case $level in 0) level="≈10%" ;; 1) level="≈40%" ;; 2) level="≈70%" ;; *) level="100%" ;; esac
+      battery="$level ($kind)"
+    fi
+    echo "slot $slot  $id  $name  $battery"
+  done
+  [ -n "$found" ] || echo "no controller connected"
+}
+
+send() {
+  if ! pgrep -x xwpad >/dev/null || [ ! -p "$run/command" ]; then
+    echo "xwpad is not running" >&2
+    exit 1
+  fi
+  echo "$*" >"$run/command"
+}
+
+bad_usage() {
+  usage >&2
+  exit 2
+}
+
+case ${1:-} in
+  status) status ;;
+  pair)
+    case ${2:-} in
+      "") send pair && echo "Hold the pair button on the controller for 3 seconds" ;;
+      off) send pair off ;;
+      *) bad_usage ;;
+    esac
+    ;;
+  off)
+    send off ${2:+"$2"}
+    sleep 1 # let the command reach the controllers, the service may be stopped right after this
+    ;;
+  motor-test | test-tone) send "$1" ;;
+  channel)
+    [ -n "${2:-}" ] || bad_usage
+    send channel "$2"
+    ;;
+  -h | --help | help) usage ;;
+  *) bad_usage ;;
+esac

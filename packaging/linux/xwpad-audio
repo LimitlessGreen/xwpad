@@ -1,0 +1,59 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Offers headsets connected to controllers as PipeWire output devices (xbox_controller_<id>) and shows a notification
+# once when a battery is almost empty. Runs as a user service.
+set -u
+shopt -s nullglob
+
+run=/run/xwpad
+declare -A module format warned
+
+remove_device() {
+  pactl unload-module "${module[$1]}" 2>/dev/null
+  unset "module[$1]" "format[$1]"
+  echo "output device xbox_controller_$1 removed"
+}
+
+add_device() {
+  local id=$1 line=$2 rate channels name loaded
+  read -r rate channels name <<<"$line"
+  [ -n "$name" ] || return
+  local description="Xbox controller ${name//[\"\']/}"
+  loaded=$(pactl load-module module-pipe-sink "file=$run/$id" "sink_name=xbox_controller_$id" \
+    format=s16le "rate=$rate" "channels=$channels" \
+    "sink_properties='device.description=\"$description\"'") || return
+  module[$id]=$loaded
+  format[$id]=$line
+  echo "output device xbox_controller_$id added ($rate Hz, $channels channels)"
+}
+
+check_battery() {
+  local id=$1 level name
+  read -r level _ name 2>/dev/null <"$run/$id.battery" || return
+  if [ "$level" -ge 3 ]; then
+    unset "warned[$id]"
+  elif [ "$level" = 0 ] && [ -z "${warned[$id]:-}" ]; then
+    warned[$id]=1
+    notify-send -u critical -i input-gaming -a xwpad "Controller $name" "Battery almost empty (≈10%)" || true
+  fi
+}
+
+remove_all() {
+  for id in "${!module[@]}"; do remove_device "$id"; done
+  exit 0
+}
+trap remove_all INT TERM HUP
+
+while :; do
+  for id in "${!module[@]}"; do
+    [ "$(cat "$run/$id.format" 2>/dev/null)" = "${format[$id]}" ] || remove_device "$id"
+  done
+  for f in "$run"/*.format; do
+    id=$(basename "$f" .format)
+    [ -n "${module[$id]:-}" ] || add_device "$id" "$(cat "$f" 2>/dev/null)"
+  done
+  for f in "$run"/*.battery; do check_battery "$(basename "$f" .battery)"; done
+  for id in "${!warned[@]}"; do [ -f "$run/$id.battery" ] || unset "warned[$id]"; done
+  sleep 1 &
+  wait $!
+done

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=xwpad Developer View
+Comment=Inputs, radio, latency and messages of xwpad
+Exec=/usr/local/bin/xwpad-dev
+Icon=input-gaming
+Categories=Development;

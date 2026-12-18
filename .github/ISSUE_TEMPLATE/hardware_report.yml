@@ -1,0 +1,32 @@
+name: Hardware report
+description: Tell us which adapter or controller works or does not work
+labels: [hardware]
+body:
+  - type: input
+    id: adapter
+    attributes:
+      label: Wi-Fi adapter
+      description: Name, chip and USB ID from `lsusb`
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Controller model and firmware
+      description: The developer view shows the firmware under "Device".
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: Pairing
+        - label: Inputs
+        - label: Rumble
+        - label: Headset output
+        - label: Reconnecting after switching the controller off and on
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
