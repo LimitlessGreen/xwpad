@@ -18,6 +18,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include "../core/diag.h"
+#include "adapter.h"
 #include "platform_win.h"
 static std::atomic<bool> stop{false};
 static HWND win = nullptr;
@@ -32,6 +33,7 @@ enum {
   ID_TONE,
   ID_AUTOSTART,
   ID_QUIT,
+  ID_OPEN,
   ID_OFF = 100
 };  // ID_OFF + slot
 
@@ -127,6 +129,8 @@ static Hub hub(radio, platform);
 static std::atomic<bool> motors{false}, pair{false}, unpair{false};
 static std::atomic<int> off_slot{-1};  // 0 = all
 
+static bool start_program(const wchar_t* name);
+
 static bool autostart() {
   char b[MAX_PATH];
   DWORD n = sizeof b;
@@ -171,6 +175,8 @@ static void tray(DWORD op, const wchar_t* tip = nullptr, const std::wstring* tit
 
 static void menu() {
   HMENU m = CreatePopupMenu();
+  AppendMenuW(m, MF_STRING, ID_OPEN, L"Open xwpad…");
+  AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
   int n = 0;
   for (auto& c : hub.all)
     if (c->used && c->linked) {
@@ -234,6 +240,8 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         Headset::tone_requests++;
       else if (id == ID_AUTOSTART)
         set_autostart(!autostart());
+      else if (id == ID_OPEN)
+        start_program(L"xwpad-app.exe");
       else if (id == ID_QUIT) {
         stop = true;
         DestroyWindow(h);
@@ -285,7 +293,18 @@ static uint16_t env_hex(const char* k, uint16_t def) {
   return e ? (uint16_t)strtoul(e, nullptr, 16) : def;
 }
 
+// Starts another program from our directory.
+static bool start_program(const wchar_t* name) {
+  wchar_t exe[MAX_PATH];
+  GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  const std::wstring self = exe;
+  const std::wstring path = self.substr(0, self.find_last_of(L'\\') + 1) + name;
+  return (INT_PTR)ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL) >
+         32;
+}
+
 int main(int c, char** v) {
+  if (c > 1 && std::string(v[1]) == "adapter") return adapter_main(c - 1, v + 1);
   console_or_log();
   uint8_t chan = 0;
   bool p = false;
@@ -314,10 +333,18 @@ int main(int c, char** v) {
                        // polled every 4 ms
   radio.on_frame = [](const uint8_t* d, size_t n) { hub.on_frame(d, n); };
   radio.on_report = [](Tx& t, bool lost, unsigned r) { t.to->report(t, lost, r); };
-  if (!radio.open(env_hex("XWPAD_VID", 0x0b05), env_hex("XWPAD_PID", 0x17d2), chan, p)) {
+  uint16_t vid = 0, pid = 0;
+  if (!getenv("XWPAD_VID") && !chosen_adapter(vid, pid)) {
+    say("no adapter chosen");
+    if (!start_program(L"xwpad-app.exe"))
+      MessageBoxW(nullptr, L"Choose a Wi-Fi adapter first: xwpad adapter use VID:PID", L"xwpad",
+                  MB_ICONINFORMATION);
+    _exit(1);
+  }
+  if (!radio.open(env_hex("XWPAD_VID", vid), env_hex("XWPAD_PID", pid), chan, p)) {
     MessageBoxW(nullptr,
-                L"The Wi-Fi adapter was not found or does not use the WinUSB driver (see "
-                L"docs/installation-windows.md).",
+                L"The Wi-Fi adapter could not be started. Unplug it, plug it in again and start "
+                L"xwpad once more.",
                 L"xwpad", MB_ICONERROR);
     _exit(1);
   }

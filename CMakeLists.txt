@@ -98,8 +98,19 @@ if(WIN32)
     target_include_directories(vigem PUBLIC ${CMAKE_BINARY_DIR}/include-case)
   endif()
 
-  add_executable(xwpad src/windows/main.cpp src/windows/gamepad.cpp src/windows/audio.cpp)
-  target_link_libraries(xwpad PRIVATE xwpad-core vigem ole32 winmm shell32 advapi32 user32)
+  add_executable(xwpad src/windows/main.cpp src/windows/gamepad.cpp src/windows/audio.cpp
+    src/windows/adapter.cpp)
+  # packaging/adapters.txt as C++ initializers
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS packaging/adapters.txt)
+  file(STRINGS packaging/adapters.txt adapters REGEX "^[0-9a-f]")
+  set(adapters_inc "")
+  foreach(line ${adapters})
+    string(REGEX REPLACE "^(....):(....) ([^ ]+) ([^ ]+)$" "{0x\\1, 0x\\2, \"\\3\", \"\\4\"},\n" line "${line}")
+    string(APPEND adapters_inc "${line}")
+  endforeach()
+  file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/adapters.inc CONTENT "${adapters_inc}" @ONLY)
+  target_include_directories(xwpad PRIVATE ${CMAKE_BINARY_DIR}/generated)
+  target_link_libraries(xwpad PRIVATE xwpad-core vigem ole32 winmm shell32 advapi32 user32 setupapi iphlpapi)
   target_link_options(xwpad PRIVATE -static -mwindows)
 
   # <build>/package contains everything that has to be copied to the target machine.
