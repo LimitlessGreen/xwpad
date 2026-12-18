@@ -39,6 +39,11 @@ controller off and on again and look for authentication messages.
 - On Linux, check the helper: `systemctl --user status xwpad-audio`.
 - Plug the headset in again after the controller has connected.
 
+## Headset audio crackles
+
+Lost packets are sent again, but a weak link loses too many of them. Move closer to the adapter or place it in direct line
+of sight, for example with an extension cable. `xwpad-dev` shows the signal and the lost audio packets of each controller.
+
 ## The tray icon is missing
 
 GNOME needs the AppIndicator extension. `xwpad-tray` can be started from a terminal to see its messages.

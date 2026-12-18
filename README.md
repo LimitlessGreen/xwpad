@@ -51,7 +51,8 @@ See [Installation on Linux](docs/installation-linux.md) for other distributions,
 ## Status
 
 xwpad is young software and has been tested with very little hardware. Reports about other adapters and controllers are
-welcome. Known gaps: no microphone input, and games cannot address the trigger motors yet.
+welcome. Known gaps: headset audio can crackle when the radio link is weak, there is no microphone input, and games cannot
+address the trigger motors yet.
 
 ## License and legal
 
