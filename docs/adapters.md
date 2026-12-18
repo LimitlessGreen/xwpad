@@ -13,7 +13,7 @@ air; a few of them may have been missed by that card.
 | Reconnecting a paired controller | works | works, also one paired through the other adapter |
 | Buttons, sticks, triggers | works | works |
 | All four motors | works | works |
-| Headset audio, 48 kHz stereo | works, occasional crackles | works in measurements |
+| Headset audio, 48 kHz stereo | works, occasional crackles | works, no crackles heard |
 | Missing audio packets, one controller | 48 of 636 (some only late) | 4 of 2246 |
 | Two controllers at once | works | not tested |
 | Windows | experimental | not tested |
