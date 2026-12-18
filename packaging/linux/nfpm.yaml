@@ -40,3 +40,6 @@ overrides:
     recommends: [pulseaudio-utils, libnotify, pipewire-pulseaudio]
   archlinux:
     depends: [libusb, systemd, kmod, procps-ng, util-linux, libglvnd, polkit, libpulse, libnotify]
+archlinux:
+  scripts:
+    postupgrade: packaging/linux/scripts/postinstall.sh # postinstall only runs for new installations there

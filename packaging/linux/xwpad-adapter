@@ -48,8 +48,12 @@ online() { # online <sysfs device>
 }
 
 list() {
-  local current d id chip tested state name known
+  local current d id chip tested state name known connected=" "
   current=$(chosen)
+  # Adapters are told apart only by their USB ID, so identical ones count as online together.
+  for d in "$sys"/*; do
+    [ -r "$d/idVendor" ] && online "$d/$(basename "$d")" && connected+="$(<"$d/idVendor"):$(<"$d/idProduct") "
+  done
   for d in "$sys"/*; do
     [ -r "$d/idVendor" ] && [ -r "$d/idProduct" ] || continue
     id=$(<"$d/idVendor"):$(<"$d/idProduct")
@@ -63,7 +67,7 @@ list() {
     state=free
     if [ "$id" = "$current" ]; then
       state=chosen
-    elif online "$d/$(basename "$d")"; then
+    elif [[ $connected == *" $id "* ]]; then
       state=online
     fi
     name=$(cat "$d/manufacturer" 2>/dev/null || true)
@@ -85,6 +89,8 @@ forget() { # removes the choice from xwpad.conf, keeps everything else
   install -d "$(dirname "$conf")"
   touch "$conf"
   sed -i '/^#\{0,1\}XWPAD_\(VID\|PID\)=/d' "$conf"
+  # What is appended must not end up in an unfinished last line.
+  [ -z "$(tail -c1 "$conf")" ] || echo >>"$conf"
 }
 
 use() {
@@ -119,16 +125,23 @@ release() {
   udevadm control --reload || true # only speeds things up, udev notices changed rules itself
 }
 
+lock() { # one change at a time, so that the settings and the udev rule name the same adapter
+  exec 9>/run/xwpad-adapter.lock
+  flock 9
+}
+
 case ${1:-} in
   list) list ;;
   chosen) chosen ;;
   use)
     [ $# = 2 ] || { usage >&2; exit 2; }
     need_root "$@"
+    lock
     use "$2"
     ;;
   release)
     need_root "$@"
+    lock
     release
     ;;
   -h | --help | help) usage ;;

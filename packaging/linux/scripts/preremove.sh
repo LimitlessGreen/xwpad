@@ -7,3 +7,4 @@ esac
 systemctl disable --now xwpad.service xwpad-resume.service xwpad-standby.service >/dev/null 2>&1 || true
 systemctl --global disable xwpad-audio.service >/dev/null 2>&1 || true
 pkill -x xwpad-tray || true
+pkill -x xwpad-audio || true # the helpers in running sessions, they clean up after themselves

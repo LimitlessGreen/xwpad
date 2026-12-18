@@ -114,7 +114,7 @@ if(WIN32)
   endforeach()
   file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/adapters.inc CONTENT "${adapters_inc}" @ONLY)
   target_include_directories(xwpad PRIVATE ${CMAKE_BINARY_DIR}/generated)
-  target_link_libraries(xwpad PRIVATE xwpad-core vigem ole32 winmm shell32 advapi32 user32 setupapi iphlpapi)
+  target_link_libraries(xwpad PRIVATE xwpad-core vigem ole32 winmm shell32 advapi32 user32 setupapi cfgmgr32 iphlpapi)
   target_link_options(xwpad PRIVATE -static -mwindows)
 
   # <build>/package contains everything that has to be copied to the target machine.

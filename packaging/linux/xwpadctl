@@ -78,7 +78,12 @@ case ${1:-} in
           echo "no supported Wi-Fi adapter found"
         fi
         ;;
-      use) [ -n "${3:-}" ] && sudo "$tool" use "$3" || exit ;;
+      use)
+        [ -n "${3:-}" ] || bad_usage
+        sudo "$tool" use "$3" || exit
+        # Otherwise only starts at the next sign-in. Fails harmlessly without a user session.
+        systemctl --user start xwpad-audio.service 2>/dev/null || true
+        ;;
       release) sudo "$tool" release ;;
       *) bad_usage ;;
     esac

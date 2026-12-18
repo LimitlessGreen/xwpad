@@ -14,6 +14,8 @@ GPL-2.0-only, so **the combined program `xwpad` is distributed under GPL-2.0-onl
 
 Windows builds also link the runtime libraries of GCC and MinGW-w64 statically. Their licenses permit this.
 
+The releases include the source packages of Mbed TLS and, for Windows, libusb.
+
 ## Derived code
 
 | Origin | License | Files |

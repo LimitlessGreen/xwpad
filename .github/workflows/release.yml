@@ -26,6 +26,15 @@ jobs:
           CC: gcc-12
           CXX: g++-12
       - run: sudo apt-get install -y ./dist/*.deb && xwpadctl adapter && /usr/lib/xwpad/xwpad -h
+      # Mbed TLS is linked statically, so its source belongs to the release.
+      - name: Source of Mbed TLS
+        run: |
+          for suite in jammy jammy-updates jammy-security; do
+            echo "deb-src http://archive.ubuntu.com/ubuntu $suite main universe"
+          done | sudo tee /etc/apt/sources.list.d/source.list
+          sudo apt-get update
+          version=$(dpkg-query -W -f '${source:Version}' libmbedtls-dev)
+          cd dist && apt-get source --download-only "mbedtls=$version"
       - uses: actions/upload-artifact@v7
         with:
           name: linux
@@ -42,6 +51,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu && rustup default stable
       - run: scripts/fetch-windows-sysroot.sh "$RUNNER_TEMP/sysroot"
       - run: WIN_SYSROOT="$RUNNER_TEMP/sysroot" scripts/build-windows-installer.sh
+      - run: cp "$RUNNER_TEMP"/sysroot/source/* dist/
       - uses: actions/upload-artifact@v7
         with:
           name: windows

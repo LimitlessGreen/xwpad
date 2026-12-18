@@ -321,7 +321,17 @@ static bool start_program(const wchar_t* name) {
 }
 
 int main(int c, char** v) {
-  if (c > 1 && std::string(v[1]) == "adapter") return adapter_main(c - 1, v + 1);
+  if (c > 1 && std::string(v[1]) == "adapter") {
+    // A GUI program has no output in a terminal of its own accord. Redirected output is kept.
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if ((!out || out == INVALID_HANDLE_VALUE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+      freopen("CONOUT$", "w", stdout);
+      freopen("CONOUT$", "w", stderr);
+    }
+    const int result = adapter_main(c - 1, v + 1);
+    fflush(nullptr);
+    return result;
+  }
   // Before opening the log, which belongs to the instance that is already running.
   HANDLE once = CreateMutexW(nullptr, TRUE, L"Local\\xwpad");
   if (GetLastError() == ERROR_ALREADY_EXISTS) {
