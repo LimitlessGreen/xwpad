@@ -12,4 +12,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Headset output, battery level, switching off, motor test
 - Linux: systemd service, PipeWire devices, `xwpadctl`, tray icon
 - Windows (experimental): virtual gamepad through ViGEmBus, audio through WASAPI loopback, notification area icon
+- Packages for Debian, Ubuntu, Fedora and Arch Linux, and an installer for Windows
+- Window for choosing the adapter and pairing; on Windows, no other tool is needed to change the driver
 - Developer view and diagnostics interface

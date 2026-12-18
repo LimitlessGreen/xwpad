@@ -22,10 +22,15 @@ Windows builds also link the runtime libraries of GCC and MinGW-w64 statically. 
 
 ## Apps
 
-`xwpad-tray` and `xwpad-dev` are separate programs under GPL-2.0-or-later. They use Rust crates under permissive licenses
+`xwpad-tray`, `xwpad-app` and `xwpad-dev` are separate programs under GPL-2.0-or-later. They use Rust crates under permissive licenses
 (mainly MIT and Apache-2.0); `Cargo.lock` lists them. Because some crates are only available under Apache-2.0, binaries of
-`xwpad-dev` are distributed under GPL version 3 or later.
+`xwpad-app` and `xwpad-dev` are distributed under GPL version 3 or later.
 
-## Drivers installed by the user
+## Included in the Windows installer
 
-ViGEmBus, WinUSB and virtual audio cables are not part of xwpad and have their own terms.
+[ViGEmBus](https://github.com/nefarius/ViGEmBus) 1.22.0, © Nefarius Software Solutions e.U., BSD-3-Clause. The installer
+contains the original signed setup program and its license. It is a separate program.
+
+## Drivers that are not part of xwpad
+
+WinUSB is part of Windows. Virtual audio cables have their own terms.

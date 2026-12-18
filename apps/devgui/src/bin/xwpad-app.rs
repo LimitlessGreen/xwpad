@@ -15,6 +15,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+const ICON: &[u8] = include_bytes!("../../../../packaging/icon.png");
 const GREEN: Color32 = Color32::from_rgb(50, 140, 65);
 const WARN: Color32 = Color32::from_rgb(210, 140, 20);
 const BAD: Color32 = Color32::from_rgb(215, 70, 70);
@@ -147,6 +148,10 @@ impl App {
     }
 
     fn starting(&mut self, ui: &mut egui::Ui, chosen: &Adapter) {
+        #[cfg(windows)]
+        if self.waiting_since.is_none() {
+            adapter::start_session(); // does nothing if xwpad is already running
+        }
         let since = *self.waiting_since.get_or_insert_with(Instant::now);
         if since.elapsed() < Duration::from_secs(20) {
             heading(ui, "Starting…", "This takes a few seconds.");
@@ -311,10 +316,11 @@ fn main() -> eframe::Result {
             .with_inner_size([620.0, 480.0])
             .with_min_inner_size([520.0, 360.0])
             .with_app_id("xwpad-app")
+            .with_icon(eframe::icon_data::from_png_bytes(ICON).expect("valid icon"))
             .with_title("xwpad"),
         ..Default::default()
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "xwpad-app",
         opts,
         Box::new(move |cc| {
@@ -324,5 +330,24 @@ fn main() -> eframe::Result {
                 if demo { net::demo(repaint) } else { net::start(format!("127.0.0.1:{port}"), repaint) };
             Ok(Box::new(App::new(link, &cc.egui_ctx, demo)))
         }),
-    )
+    );
+    #[cfg(windows)]
+    if let Err(e) = &result {
+        show_error(&format!(
+            "The window cannot be shown: {e}\n\nUse the xwpad icon in the notification area."
+        ));
+    }
+    result
+}
+
+/// Without a console, nobody would see why the window does not appear.
+#[cfg(windows)]
+fn show_error(text: &str) {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MessageBoxW(window: *const u8, text: *const u16, title: *const u16, kind: u32) -> i32;
+    }
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    // SAFETY: both strings end with zero and live until the call returns.
+    unsafe { MessageBoxW(std::ptr::null(), wide(text).as_ptr(), wide("xwpad").as_ptr(), 0x10) };
 }

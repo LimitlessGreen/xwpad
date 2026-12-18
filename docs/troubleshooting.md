@@ -2,15 +2,17 @@
 
 Look at the messages first: `journalctl -u xwpad -e` on Linux, `%ProgramData%\xwpad\xwpad.log` on Windows.
 
-## "Wi-Fi adapter not found"
+## The adapter does not appear in the xwpad window
 
-- Check that `lsusb` lists the adapter. For an ID other than `0b05:17d2`, see
-  [Using another adapter](installation-linux.md#using-another-adapter).
-- On Windows, the adapter must use the WinUSB driver.
+- Only adapters with a [supported chip](../README.md#supported-adapters) are shown. `lsusb` on Linux or the Device Manager on
+  Windows shows the USB ID.
+- Try another USB port, without a hub.
+- On Linux, see [Choosing the adapter](installation-linux.md#choosing-the-adapter) for an ID that is not in the list.
 
 ## The adapter no longer works for Wi-Fi
 
-This is expected while xwpad is running. Stop the service. If the network does not come back, unplug the adapter and plug
+This is expected while xwpad uses it. Click *Give adapter back to Wi-Fi* (Windows: *Restore Wi-Fi driver*) in the xwpad
+window. If the network does not come back, unplug the adapter and plug
 it in again.
 
 ## The controller does not pair

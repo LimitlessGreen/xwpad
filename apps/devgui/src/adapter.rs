@@ -87,6 +87,7 @@ pub fn list() -> Result<Vec<Adapter>, String> {
 
 pub fn choose(id: &str) -> Result<(), String> {
     run(true, &["use", id])?;
+    #[cfg(unix)]
     start_session();
     Ok(())
 }

@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 cmake_minimum_required(VERSION 3.20)
 project(xwpad VERSION 0.1.0 LANGUAGES C CXX)
+if(WIN32)
+  enable_language(RC)
+endif()
 
 option(XWPAD_BUILD_TESTS "Build the offline tests" ON)
 option(XWPAD_SANITIZE "Build the tests with address and undefined behaviour sanitizers" ON)
@@ -99,7 +102,8 @@ if(WIN32)
   endif()
 
   add_executable(xwpad src/windows/main.cpp src/windows/gamepad.cpp src/windows/audio.cpp
-    src/windows/adapter.cpp)
+    src/windows/adapter.cpp ${CMAKE_BINARY_DIR}/generated/xwpad.rc)
+  configure_file(packaging/windows/xwpad.rc.in ${CMAKE_BINARY_DIR}/generated/xwpad.rc @ONLY)
   # packaging/adapters.txt as C++ initializers
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS packaging/adapters.txt)
   file(STRINGS packaging/adapters.txt adapters REGEX "^[0-9a-f]")

@@ -1,69 +1,61 @@
 # Installation on Linux
 
-## Requirements
+## Packages
 
-- A USB adapter with a [supported chip](../README.md#supported-adapters), for example RTL8812AU or RTL8814AU
-- A C++20 compiler, CMake 3.20 or newer, Ninja, libusb 1.0 and Mbed TLS (2.28 or 3.x)
-- Rust 1.88 or newer for the tray icon and the developer view
-- systemd; PipeWire with `pactl` for headset output; `notify-send` for battery warnings
+Download the package for your distribution from the [latest release](https://github.com/LimitlessGreen/xwpad/releases/latest)
+and open it, or install it in a terminal:
 
-On Ubuntu and Debian:
+```sh
+sudo apt install ./xwpad_*_amd64.deb            # Ubuntu 22.04 or newer, Debian 13 or newer, Linux Mint
+sudo dnf install ./xwpad-*.x86_64.rpm           # Fedora
+sudo pacman -U xwpad-*-x86_64.pkg.tar.zst       # Arch Linux
+```
+
+Then open **xwpad** from the application menu, choose the adapter and pair a controller. Headset output needs PipeWire.
+
+To update, install the newer package the same way. To remove xwpad, use the package manager, for example
+`sudo apt remove xwpad`.
+
+If you installed xwpad from source before, remove that version first with `packaging/linux/install.sh --uninstall`. Settings
+and paired controllers are kept.
+
+GNOME shows the tray icon only with the AppIndicator extension, which Ubuntu includes. The xwpad window works without it.
+
+## Choosing the adapter
+
+xwpad never takes an adapter on its own, because it might be the one that connects the computer to the internet. Choose it in
+the xwpad window or in a terminal:
+
+```sh
+xwpadctl adapter                  # list supported adapters that are plugged in
+xwpadctl adapter use 0bda:8813    # use this one
+xwpadctl adapter release          # stop xwpad and use the adapter for Wi-Fi again
+```
+
+From then on, xwpad starts with the computer and when the adapter is plugged in, and restarts after standby. Paired
+controllers reconnect through another adapter without pairing again.
+
+An adapter whose USB ID is not in the [list](../packaging/adapters.txt) can be tried by setting `XWPAD_VID` and `XWPAD_PID` in
+`/etc/xwpad/xwpad.conf` and running `xwpadctl adapter use` with the same ID. Please report if it works.
+
+## Install from source
+
+You need a C++20 compiler, CMake 3.20 or newer, Ninja, libusb 1.0, Mbed TLS (2.28 or 3.x), Rust 1.88 or newer and systemd. On
+Ubuntu and Debian:
 
 ```sh
 sudo apt install git cmake ninja-build g++ pkg-config libusb-1.0-0-dev libmbedtls-dev \
-  pulseaudio-utils libnotify-bin
-```
-
-The Rust packages of most distributions are too old. Install it with [rustup](https://rustup.rs), on Ubuntu 24.04 and newer
-with `sudo apt install rustup && rustup default stable`.
-
-## Get the source
-
-```sh
+  pulseaudio-utils libnotify-bin rustup
+rustup default stable       # the Rust packages of most distributions are too old
 git clone https://github.com/LimitlessGreen/xwpad.git
 cd xwpad
-git submodule update --init
-```
-
-Leave out `--recursive`: the nested submodules are large and not needed.
-
-## Install
-
-```sh
+git submodule update --init # without --recursive: the nested submodules are large and not needed
 packaging/linux/install.sh
 ```
 
-Run the script as your normal user. It builds everything, asks for `sudo` where needed and sets up:
-
-| Component | Location |
-|---|---|
-| Service `xwpad` and its helpers | `/usr/local/lib/xwpad`, `/etc/systemd/system` |
-| `xwpadctl`, `xwpad-tray`, `xwpad-dev` | `/usr/local/bin` |
-| Settings | `/etc/xwpad` |
-| Start when the adapter is plugged in | `/etc/udev/rules.d/90-xwpad.rules` |
-| Headset output devices | user service `xwpad-audio` |
-
-The service starts with the computer and when the adapter is plugged in, and restarts after standby. To update, pull the
-new version, run `git submodule update` and start the script again.
-
-GNOME shows the tray icon only with the AppIndicator extension, which Ubuntu includes.
-
-### Using another adapter
-
-xwpad looks for the ASUS USB-AC56 (`0b05:17d2`) by default. For another adapter with a
-[supported chip](../README.md#supported-adapters):
-
-1. Find its USB ID with `lsusb`, for example `0bda:8813` for an RTL8814AU.
-2. Set it in `/etc/xwpad/xwpad.conf`:
-
-   ```sh
-   XWPAD_VID=0bda
-   XWPAD_PID=8813
-   ```
-
-3. Run `packaging/linux/install.sh` again. It restarts the service and sets up the automatic start for this adapter.
-
-Paired controllers reconnect through the new adapter without pairing again.
+Run the script as your normal user. It builds everything, asks for `sudo` where needed and installs to `/usr/local`. To update,
+pull the new version, run `git submodule update` and start the script again. `packaging/linux/install.sh --uninstall` removes
+it and keeps your settings in `/etc/xwpad`.
 
 ## Run without installing
 
@@ -73,16 +65,9 @@ packaging/linux/xwpad-run -p -v
 ```
 
 `-p` starts in pairing mode, `-v` prints statistics. Press Ctrl+C to stop; the adapter is then returned to its kernel
-driver. `/etc/xwpad/xwpad.conf` is not read here. For another adapter, put its USB ID in front of the command:
+driver. The chosen adapter is used, or the only supported one that is plugged in. To use another one, put its USB ID in front
+of the command:
 
 ```sh
 XWPAD_VID=0bda XWPAD_PID=8813 packaging/linux/xwpad-run -p -v
 ```
-
-## Uninstall
-
-```sh
-packaging/linux/install.sh --uninstall
-```
-
-Your settings in `/etc/xwpad` are kept.

@@ -21,7 +21,7 @@ On Linux, set them in `/etc/xwpad/xwpad.conf` and apply them with `sudo systemct
 |---|---|---|
 | `XWPAD_CHANNELS` | `48,36,40,44` | channels to choose from at startup, in order of preference |
 | `XWPAD_ALLOW_ALL_CHANNELS` | unset | `1` unlocks channels outside 36–48, see below |
-| `XWPAD_VID`, `XWPAD_PID` | `0b05`, `17d2` | USB ID of the adapter (hexadecimal) |
+| `XWPAD_VID`, `XWPAD_PID` | unset | USB ID of the adapter (hexadecimal), set by [choosing the adapter](installation-linux.md#choosing-the-adapter) |
 | `XWPAD_DIAG_PORT` | `47820` | local port of the [diagnostics interface](diagnostics.md), `0` disables it |
 
 For experiments and debugging:
