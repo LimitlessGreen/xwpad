@@ -134,7 +134,7 @@ class Controller {
 
   // Only one audio packet in flight: the next one follows the report of the previous one, otherwise
   // it would overtake a lost one.
-  bool audio_free() const { return !fly || now() - fly_t > 0.030; }
+  bool audio_free() const { return radio.slow_reports || !fly || now() - fly_t > 0.030; }
 
   bool deliver(bool extra = true);
   void null_reply();

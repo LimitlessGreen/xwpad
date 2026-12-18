@@ -130,7 +130,7 @@ void Controller::report(Tx& t, bool lost, unsigned retries) {
   }
   // If the controller is still awake (the More Data bit told it to expect something), continue
   // right away
-  if (a && now() - wake_t < (lost ? 0.002 : 0.006)) {
+  if (a && !radio.slow_reports && now() - wake_t < (lost ? 0.002 : 0.006)) {
     bool any;
     {
       std::lock_guard<std::mutex> l(dmu);
@@ -174,7 +174,7 @@ bool Controller::deliver(bool extra) {
       fly_t = now();
     }
     radio.put(std::move(again.m), again.kind, this, again.tries, again.an);
-    if (extra && !a && more) deliver(false);
+    if (extra && (!a || radio.slow_reports) && more) deliver(false);
     return true;
   }
   int kind = TX_DATA;
@@ -209,8 +209,9 @@ bool Controller::deliver(bool extra) {
     fly_t = now();
   }
   radio.put(std::move(m), kind, this, 0, an_next);
-  if (extra && kind != TX_AUDIO && audio_due())
-    deliver(false);  // after a command, send audio within the same wake-up
+  // After a command, send audio within the same wake-up. Without a timely report, this is also the
+  // only chance to catch up after a missed wake-up.
+  if (extra && (kind != TX_AUDIO || radio.slow_reports) && audio_due()) deliver(false);
   return true;
 }
 

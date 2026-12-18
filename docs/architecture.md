@@ -58,7 +58,8 @@ core therefore keeps outgoing packets in a queue per controller and sends them a
 1. Lost packets first, as reported by the adapter. They are sent again unchanged, up to three times.
 2. Then commands such as rumble and authentication.
 3. Then audio, one packet at a time. The next one waits for the report of the previous one, so that packets cannot overtake
-   each other.
+   each other. The firmware of the RTL8814AU reports only about 17 ms after a packet, which is too late for this. There,
+   audio is sent without waiting, and a lost packet may arrive after its successor.
 4. A keep-alive if nothing else is due. Controllers reconnect if they hear nothing for about 0.5 seconds.
 
 The *More Data* bit keeps the controller awake while more is waiting.

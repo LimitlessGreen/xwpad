@@ -79,6 +79,36 @@ index fcdff49..9e3a312 100644
    (void)_device.rtw_read8(0x0003);
    _device.rtw_write8(0x0003, 0xFE);
    (void)_device.rtw_read8(0x1103);
+diff --git a/src/jaguar1/HalModule.cpp b/src/jaguar1/HalModule.cpp
+index f96d845..9556dd0 100644
+--- a/src/jaguar1/HalModule.cpp
++++ b/src/jaguar1/HalModule.cpp
+@@ -215,19 +215,13 @@ bool HalModule::rtl8812au_hal_init(uint8_t init_channel) {
+     _InitPageBoundary_8814AUsb();
+     /* _InitTransferPageSize_8814AUsb is a no-op upstream. */
+ 
+-    /* 8814AU auto-LLT trigger via 32-bit BIT16 of REG_AUTO_LLT_8814A (0x0208,
+-     * aliased as REG_TDECTRL). The generic Realtek bit definition is
+-     * BIT_AUTO_INIT_LLT = BIT(16) (see hal_com_reg.h). The upstream OOT
+-     * code at rtl8814a_hal_init.c::InitLLTTable8814A writes BIT0 of an 8-bit
+-     * read at 0x208 — that's a different bit entirely; empirically the
+-     * trigger never fires (auto-LLT "completes in 0 polls" because BIT0
+-     * was never set). Use the correct BIT(16) trigger as a 32-bit RMW.
+-     * Without auto-LLT, the chip's TX FIFO page-count regs we just set are
+-     * advertised but no free-page list is linked, so the chip's TX queues
+-     * have nowhere to store inbound bulk-OUT frames and vendor-control
+-     * transfers to OUT EPs time out forever. */
++    /* 8814AU auto-LLT trigger: BIT0 of REG_AUTO_LLT_8814A (0x0208), as in the
++     * Linux driver and in the vendor's InitLLTTable8814A. BIT(16) is the trigger
++     * of other chips. On the 8814 it clears at once but leaves the free-page list
++     * unlinked: as soon as frames queue up, the chip drops or repeats them, and
++     * the TX FIFO finally locks up. */
+     constexpr uint16_t REG_AUTO_LLT_8814A = 0x0208;
+-    constexpr uint32_t AUTO_INIT_LLT_BIT   = 1u << 16; /* renamed: hal_com_reg.h's BIT_AUTO_INIT_LLT macro collides */
++    constexpr uint32_t AUTO_INIT_LLT_BIT   = 1u << 0;
+     uint32_t llt = _device.rtw_read32(REG_AUTO_LLT_8814A);
+     _logger->info("8814A auto-LLT pre  REG_AUTO_LLT=0x{:08x}", llt);
+     _device.rtw_write32(REG_AUTO_LLT_8814A, llt | AUTO_INIT_LLT_BIT);
 diff --git a/src/jaguar1/RtlJaguarDevice.cpp b/src/jaguar1/RtlJaguarDevice.cpp
 index 46f8eee..d80487c 100644
 --- a/src/jaguar1/RtlJaguarDevice.cpp

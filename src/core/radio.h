@@ -73,6 +73,9 @@ class Radio {
     return queue.size();
   }
 
+  // The firmware of the RTL8814AU delivers transmit reports only about 17 ms after the packet.
+  bool slow_reports = false;
+
   // Counters for diagnostics
   std::atomic<unsigned> sent{0}, fail{0}, rx_frames{0}, rx_crc{0}, retries{0};
 
