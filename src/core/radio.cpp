@@ -135,6 +135,11 @@ bool Radio::open(uint16_t vid, uint16_t pid, uint8_t channel, bool pair) {
   bool aut = chan == 0;
   if (aut) chan = scan_list().front();
   d->dev->InitWrite(SelectedChannel{chan, 0, CHANNEL_WIDTH_20});
+  // The energy detection threshold devourer sets on the RTL8814AU marks the channel as always busy,
+  // so that nothing is ever sent. Park it like the Linux driver does; normal carrier sense stays on.
+  if (auto* r = dynamic_cast<IRtlRadio*>(d->dev.get());
+      r && std::string(r->GetAdapterCaps().chip_name) == "RTL8814A")
+    r->SetCcaGates(false, true);
   rx = std::thread([this] {
     d->dev->StartRxLoop([this](const Packet& p) {
       size_t n = p.Data.size();

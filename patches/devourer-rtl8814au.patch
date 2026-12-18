@@ -1,0 +1,69 @@
+diff --git a/src/jaguar1/FirmwareManager.cpp b/src/jaguar1/FirmwareManager.cpp
+index fcdff49..9e3a312 100644
+--- a/src/jaguar1/FirmwareManager.cpp
++++ b/src/jaguar1/FirmwareManager.cpp
+@@ -386,12 +386,19 @@ void FirmwareManager::FirmwareDownload_8814A() {
+   _device.rtw_write8(0x0081, 0x20);
+   (void)_device.rtw_read8(0x0005);
+   _device.rtw_write8(0x0005, 0x01);
+-  /* rtw88 polls 0x0005 BIT0 here for power-on-ready (75 reads in the trace).
+-   * Replicate the poll rather than blast 75 unconditional reads. */
+-  for (int i = 0; i < 75; ++i) {
+-    if (!(_device.rtw_read8(0x0005) & 0x01)) {
+-      break;
+-    }
++  /* Wait until the MAC power-on completes (0x0005 BIT0 self-clears). Bounded by
++   * time, not by the 75 reads seen in one trace: a fast host runs through those
++   * before the chip is ready and then talks to an unpowered MAC (registers read
++   * 0xEA, the RSVD-page ack of the firmware download never comes). */
++  {
++    const auto start = std::chrono::steady_clock::now();
++    bool ready = false;
++    while (!(ready = !(_device.rtw_read8(0x0005) & 0x01)) &&
++           std::chrono::steady_clock::now() - start <
++               std::chrono::milliseconds(200))
++      std::this_thread::sleep_for(std::chrono::microseconds(50));
++    if (!ready)
++      _logger->error("8814A: MAC power-on not complete after 200 ms");
+   }
+   _logger->info("8814A: rtw88-mimic power-on prefix applied");
+ 
+@@ -411,6 +418,9 @@ void FirmwareManager::FirmwareDownload_8814A() {
+    * these RMW-style at the kernel position instead: 0x1080=0xF7816D20,
+    * 0x0003=0xFA, 0x0550=0x14, 0x0080=0x2001, 0x1208=0x02000000,
+    * 0x0204=0x8000, 0x0101=0x01. */
++  /* DDMA enable (rtw88 BIT_DDMA_EN): clear on a cold chip, and without it the
++   * firmware never reaches the 3081's memory. */
++  _device.rtw_write32(0x1080, _device.rtw_read32(0x1080) | BIT(8));
+   (void)_device.rtw_read8(0x0003);
+   _device.rtw_write8(0x0003, 0xFE);
+   (void)_device.rtw_read8(0x1103);
+diff --git a/src/jaguar1/RtlJaguarDevice.cpp b/src/jaguar1/RtlJaguarDevice.cpp
+index 46f8eee..570d27b 100644
+--- a/src/jaguar1/RtlJaguarDevice.cpp
++++ b/src/jaguar1/RtlJaguarDevice.cpp
+@@ -1620,7 +1620,8 @@ size_t RtlJaguarDevice::build_tx_block(const uint8_t *packet, size_t length,
+    * unicast report read as a group frame; the MAC takes the ACK decision
+    * from addr1 either way (measured: same delivery and retries). The 8814A
+    * and 8821A keep the constant 1: unmeasured there. */
+-  const bool is_8812 = _eepromManager->version_id.ICType == CHIP_8812;
++  const bool is_8812 = _eepromManager->version_id.ICType == CHIP_8812 ||
++                       _eepromManager->version_id.ICType == CHIP_8814A;
+   SET_TX_DESC_BMC_8812(
+       usb_frame, !is_8812 || (real_packet_length >= 10 &&
+                               (packet[radiotap_length + 4] & 0x01)) ? 1 : 0);
+@@ -2065,11 +2066,10 @@ void RtlJaguarDevice::start_rx_loop(Action_ParsedRadioPacket packetProcessor, bo
+           _cfo.add(p.RxAtrib.cfo_tail); /* closed-loop CFO input (#217) */
+       }
+       /* CCX TX report (DEVOURER_TX_REPORT / SPE_RPT feedback): C2H id 0x03,
+-       * 8812/8821 format (byte0=id, byte1=seq, 6-byte payload) — decode +
+-       * emit tx.report (src/TxReport.h). The 8814A firmware uses its own
+-       * TX_RPT layout (examples/rx best-effort decodes it), so skip there. */
++       * byte0=id, byte1=seq, 6-byte payload — decode + emit tx.report
++       * (src/TxReport.h). The 8814A payload has the same layout (vendor
++       * GET_8814A_C2H_TX_RPT_*, hal/rtl8814a_cmd.h). */
+       if (p.RxAtrib.pkt_rpt_type == RX_PACKET_TYPE::C2H_PACKET &&
+-          _eepromManager->version_id.ICType != CHIP_8814A &&
+           p.Data.size() >= 8 && p.Data[0] == 0x03) {
+         const devourer::TxReport r =
+             devourer::parse_ccx_8812(p.Data.data() + 2, p.Data.size() - 2);

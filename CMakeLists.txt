@@ -18,15 +18,14 @@ set(DEVOURER ${CMAKE_SOURCE_DIR}/third_party/devourer)
 if(NOT EXISTS ${DEVOURER}/CMakeLists.txt)
   message(FATAL_ERROR "Submodules are missing, run: git submodule update --init")
 endif()
-# Only the RTL8812AU family is needed.
+# Only the RTL8812AU and RTL8814AU are needed.
 foreach(chip JAGUAR2_8822B JAGUAR2_8821C JAGUAR3_8822C JAGUAR3_8822E 8733B KESTREL_8852B KESTREL_8852C)
   set(DEVOURER_${chip} OFF CACHE BOOL "" FORCE)
 endforeach()
-if(WIN32)
-  # libusb's WinUSB backend rejects LIBUSB_TRANSFER_ADD_ZERO_PACKET, which makes every transmission fail.
-  # The patch is applied once at configure time; the submodule itself stays on an upstream commit.
-  find_package(Git REQUIRED)
-  set(patch ${CMAKE_SOURCE_DIR}/patches/devourer-winusb-zlp.patch)
+# The patches are applied once at configure time; the submodule itself stays on an upstream commit.
+find_package(Git REQUIRED)
+function(patch_devourer name)
+  set(patch ${CMAKE_SOURCE_DIR}/patches/${name})
   execute_process(COMMAND ${GIT_EXECUTABLE} apply --reverse --check --ignore-whitespace ${patch}
     WORKING_DIRECTORY ${DEVOURER} RESULT_VARIABLE applied OUTPUT_QUIET ERROR_QUIET)
   if(NOT applied EQUAL 0)
@@ -35,8 +34,14 @@ if(WIN32)
     if(NOT result EQUAL 0)
       message(FATAL_ERROR "Cannot apply ${patch} to devourer")
     endif()
-    message(STATUS "devourer: WinUSB patch applied")
+    message(STATUS "devourer: ${name} applied")
   endif()
+endfunction()
+# RTL8814AU: wait for power-on, load the firmware on a cold chip, deliver transmit reports.
+patch_devourer(devourer-rtl8814au.patch)
+if(WIN32)
+  # libusb's WinUSB backend rejects LIBUSB_TRANSFER_ADD_ZERO_PACKET, which makes every transmission fail.
+  patch_devourer(devourer-winusb-zlp.patch)
 endif()
 add_subdirectory(${DEVOURER} devourer EXCLUDE_FROM_ALL)
 if(WIN32)  # devourer's HAL headers need windows.h first, not every source takes care of that
