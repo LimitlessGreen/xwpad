@@ -37,7 +37,7 @@ For Germany, see the general assignment of the Bundesnetzagentur for WLAN in the
 ## Distribution
 
 The complete program is under GPL-2.0-only because it includes devourer, see [THIRD_PARTY.md](../THIRD_PARTY.md). If you pass on
-binaries, you must also provide the complete corresponding source: this repository, the exact commits of the submodules and,
+binaries, you must also provide the complete corresponding source: this repository, the exact commits of the submodules and
 the patches in `patches/`.
 
 ## Trademarks
