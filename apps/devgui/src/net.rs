@@ -321,8 +321,9 @@ pub fn start(addr: String, repaint: impl Fn() + Send + 'static) -> Link {
     link
 }
 
-/// Made-up data in the format of xwpad, to try the interface without an adapter
-pub fn demo(repaint: impl Fn() + Send + 'static) -> Link {
+/// Made-up data in the format of xwpad for `n` controllers, to try the interface without an adapter.
+/// From three controllers on, the last one is disconnected.
+pub fn demo(n: u8, repaint: impl Fn() + Send + 'static) -> Link {
     let link: Link = Arc::new(Mutex::new(Shared {
         demo: true,
         connected: true,
@@ -389,7 +390,7 @@ pub fn demo(repaint: impl Fn() + Send + 'static) -> Link {
                     id: id.into(),
                     name: name.into(),
                     mac: format!("02:00:00:00:{}:{}", &id[..2], &id[2..]),
-                    linked: true,
+                    linked: n < 3 || slot < n,
                     idle_ms: 4.0 + 4.0 * w(9.0, ph).abs(),
                     rssi: [30 + (4.0 * w(0.3, ph)) as i32, 26 + (3.0 * w(0.21, ph)) as i32],
                     powered: true,
@@ -470,7 +471,16 @@ pub fn demo(repaint: impl Fn() + Send + 'static) -> Link {
                         retries: 3,
                     },
                 },
-                pads: vec![mk(1, "a1b2", "Black", 0.0, true), mk(2, "c3d4", "White", 2.0, false)],
+                pads: (1..=n)
+                    .map(|i| {
+                        let ph = 2.0 * (i - 1) as f64;
+                        match i {
+                            1 => mk(1, "a1b2", "Black", ph, true),
+                            2 => mk(2, "c3d4", "White", ph, false),
+                            _ => mk(i, &format!("e5{i:02x}"), &format!("Controller {i}"), ph, false),
+                        }
+                    })
+                    .collect(),
                 log,
             };
             let line = serde_json::to_string(&s).unwrap();

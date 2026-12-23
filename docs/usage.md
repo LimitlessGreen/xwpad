@@ -53,6 +53,10 @@ supported yet.
 `xwpad-dev` shows inputs, latency, radio statistics, device details and messages, and can test every motor separately. Start
 it from the tray menu, or try it without hardware: `xwpad-dev --demo`.
 
+**All controllers** above the slots shows every controller side by side, with inputs, battery, input rate, largest gap, signal
+and headset. The border of a card lights up while its controller is used. Click a card for the details. `xwpad-dev --overview`
+starts in this view, `--demo 8` shows eight made-up controllers.
+
 ## The service (Linux)
 
 ```sh

@@ -345,7 +345,7 @@ fn main() -> eframe::Result {
             let ctx = cc.egui_ctx.clone();
             let repaint = move || ctx.request_repaint();
             let link =
-                if demo { net::demo(repaint) } else { net::start(format!("127.0.0.1:{port}"), repaint) };
+                if demo { net::demo(2, repaint) } else { net::start(format!("127.0.0.1:{port}"), repaint) };
             Ok(Box::new(App::new(link, &cc.egui_ctx, demo)))
         }),
     );

@@ -21,6 +21,11 @@ pub const BUTTONS: [(u16, &str); 15] = [
     (2, "Menu"),
     (0, "Sync"),
 ];
+/// Any button, or a trigger or stick clearly away from rest
+pub fn active(s: &Input) -> bool {
+    let out = |x: i32, y: i32| (x as f32).hypot(y as f32) / 32767.0 > DEADZONE;
+    s.buttons != 0 || s.guide || s.share || s.lt.max(s.rt) > 100 || out(s.lx, s.ly) || out(s.rx, s.ry)
+}
 pub fn pressed(b: u16, bit: u16) -> bool {
     b >> bit & 1 != 0
 }
@@ -33,11 +38,15 @@ const LABEL: Color32 = Color32::from_rgb(200, 204, 212);
 /// XInput stick dead zone (XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE), for orientation only
 pub const DEADZONE: f32 = 7849.0 / 32767.0;
 
+/// Height of the controller drawing relative to its width
+pub const ASPECT: f32 = 0.66;
+
 pub fn controller(ui: &mut Ui, s: &Input, width: f32) {
-    let (resp, p) = ui.allocate_painter(vec2(width, width * 0.66), Sense::hover());
+    let (resp, p) = ui.allocate_painter(vec2(width, width * ASPECT), Sense::hover());
     let r = resp.rect;
     let c = pos2(r.center().x, r.top() + width * 0.36);
     let k = width / 2.0;
+    let font = |size: f32| (size * (width / 480.0).min(1.0)).max(7.5); // smaller text in small drawings
     let at = |x: f32, y: f32| c + vec2(x * k, y * k);
     let on = |bit| pressed(s.buttons, bit);
 
@@ -55,7 +64,7 @@ pub fn controller(ui: &mut Ui, s: &Input, width: f32) {
             rr.center(),
             Align2::CENTER_CENTER,
             format!("{n} {v}"),
-            FontId::monospace(11.0),
+            FontId::monospace(font(11.0)),
             Color32::WHITE,
         );
     }
@@ -63,7 +72,7 @@ pub fn controller(ui: &mut Ui, s: &Input, width: f32) {
     for (x, bit, n) in [(-0.6, 12, "LB"), (0.6, 13, "RB")] {
         let rr = Rect::from_center_size(at(x, -0.46), vec2(0.40 * k, 0.08 * k));
         p.rect_filled(rr, CornerRadius::same(8), if on(bit) { ACCENT } else { OFF });
-        p.text(rr.center(), Align2::CENTER_CENTER, n, FontId::proportional(11.0), LABEL);
+        p.text(rr.center(), Align2::CENTER_CENTER, n, FontId::proportional(font(11.0)), LABEL);
     }
     // Body: centre part and two grips
     for (x, y, rad) in [(-0.55, 0.0, 0.40), (0.55, 0.0, 0.40), (-0.62, 0.30, 0.26), (0.62, 0.30, 0.26)] {
@@ -117,10 +126,10 @@ pub fn controller(ui: &mut Ui, s: &Input, width: f32) {
         let ctr = f + dv * o;
         if on(bit) {
             p.circle_filled(ctr, br, col);
-            p.text(ctr, Align2::CENTER_CENTER, n, FontId::proportional(13.0), Color32::BLACK);
+            p.text(ctr, Align2::CENTER_CENTER, n, FontId::proportional(font(13.0)), Color32::BLACK);
         } else {
             p.circle_filled(ctr, br, OFF);
-            p.text(ctr, Align2::CENTER_CENTER, n, FontId::proportional(13.0), col);
+            p.text(ctr, Align2::CENTER_CENTER, n, FontId::proportional(font(13.0)), col);
         }
     }
 
@@ -128,7 +137,10 @@ pub fn controller(ui: &mut Ui, s: &Input, width: f32) {
     let small = |x: f32, y: f32, lit: bool, n: &str| {
         let ctr = at(x, y);
         p.circle_filled(ctr, 0.03 * k, if lit { ACCENT } else { OFF });
-        p.text(ctr + vec2(0.0, 0.055 * k), Align2::CENTER_CENTER, n, FontId::proportional(9.0), LABEL);
+        if width >= 380.0 {
+            // no room for these labels in small drawings
+            p.text(ctr + vec2(0.0, 0.055 * k), Align2::CENTER_CENTER, n, FontId::proportional(9.0), LABEL);
+        }
     };
     small(-0.13, -0.12, on(3), "View");
     small(0.13, -0.12, on(2), "Menu");
@@ -138,7 +150,7 @@ pub fn controller(ui: &mut Ui, s: &Input, width: f32) {
         at(0.0, -0.26),
         Align2::CENTER_CENTER,
         "X",
-        FontId::proportional(14.0),
+        FontId::proportional(font(14.0)),
         if s.guide { ACCENT } else { LABEL },
     );
 }

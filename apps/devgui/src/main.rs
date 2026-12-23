@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! xwpad-dev: developer interface for xwpad (Linux and Windows). Shows radio, slots, inputs, latency, transmit statistics and
 //! messages from the diagnostics interface (127.0.0.1:47820, src/core/diag.h) and sends commands back.
-//! Usage: xwpad-dev [--addr host:port] [--demo]
+//! Usage: xwpad-dev [--addr host:port] [--demo [controllers]] [--overview]
 mod motor;
 mod net;
+mod overview;
 mod pad;
 
 use eframe::egui::{self, Color32, RichText};
@@ -32,6 +33,7 @@ struct PerPad {
 
 struct App {
     link: Link,
+    overview: bool, // all controllers side by side instead of the selected one
     sel: u8,
     pads: HashMap<String, PerPad>,
     motor: motor::MotorTest,
@@ -90,9 +92,10 @@ fn line(name: &str, pts: Vec<[f64; 2]>, c: Color32) -> Line<'static> {
 }
 
 impl App {
-    fn new(link: Link) -> Self {
+    fn new(link: Link, overview: bool) -> Self {
         Self {
             link,
+            overview,
             sel: 1,
             pads: HashMap::new(),
             motor: Default::default(),
@@ -101,6 +104,12 @@ impl App {
             glow: 0.25,
             smoothed: false,
         }
+    }
+
+    /// Leaves the current controller: a running motor test ends there, not on the next one
+    fn leave(&mut self, ctx: &egui::Context) {
+        self.motor.stop();
+        self.motor.tick(ctx, &self.link, self.sel, true);
     }
 
     fn track(&mut self, p: &Pad, t: f64) {
@@ -291,6 +300,12 @@ impl eframe::App for App {
             } else { ui.label(RichText::new("—").color(DIM)); }
 
             section(ui, "Slots");
+            let linked = snap.as_ref().map_or(0, |s| s.pads.iter().filter(|p| p.linked).count());
+            let all = egui::Button::selectable(self.overview, format!("All controllers   {linked} connected"));
+            if ui.add(all.min_size(egui::vec2(ui.available_width(), 24.0))).clicked() && !self.overview {
+                self.leave(ui.ctx());
+                self.overview = true;
+            }
             for slot in 1..=SLOTS {
                 let p = snap.as_ref().and_then(|s| s.pads.iter().find(|p| p.slot == slot));
                 let (dot, text) = match p {
@@ -299,14 +314,25 @@ impl eframe::App for App {
                     None => (DIM, "free".into()),
                 };
                 let t = RichText::new(format!("      {slot}   {text}")).color(if p.is_some() { ui.visuals().text_color() } else { DIM });
-                let r = ui.add(egui::Button::selectable(self.sel == slot, t).min_size(egui::vec2(ui.available_width(), 24.0)));
+                let r = ui.add(egui::Button::selectable(!self.overview && self.sel == slot, t).min_size(egui::vec2(ui.available_width(), 24.0)));
                 ui.painter().circle_filled(r.rect.left_center() + egui::vec2(12.0, 0.0), 4.5, dot);
-                if r.clicked() && self.sel != slot { self.motor.stop(); self.sel = slot; }
+                if r.clicked() { if self.sel != slot { self.leave(ui.ctx()); } self.sel = slot; self.overview = false; }
             }
         }); });
 
-        // --- Selected controller ---
+        // --- All controllers or the selected one ---
         egui::CentralPanel::default().show(ui, |ui| {
+            if self.overview && let Some(s) = snap.as_ref().filter(|s| up && !s.pads.is_empty()) {
+                if let Some(slot) = overview::show(ui, &s.pads) {
+                    self.sel = slot;
+                    self.overview = false;
+                }
+                return;
+            }
+            if self.overview && up {
+                ui.centered_and_justified(|ui| ui.label(RichText::new("No controller connected.\nSwitch one on, or press Pair above and hold the pair button on the controller for 3 seconds.").size(15.0).color(DIM)));
+                return;
+            }
             let Some(p) = snap.as_ref().and_then(|s| s.pads.iter().find(|p| p.slot == self.sel)).cloned() else {
                 ui.centered_and_justified(|ui| ui.label(RichText::new(if up { format!("Slot {} is free.\nTo pair: press Pair above, then hold the pair button on the controller for 3 seconds.", self.sel) } else {
                     "No connection to xwpad.\nIs the service running? (Linux: systemctl status xwpad)\nTo try the interface: xwpad-dev --demo".into() }).size(15.0).color(DIM)));
@@ -685,7 +711,10 @@ fn device(ui: &mut egui::Ui, p: &Pad) {
 
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().collect();
-    let demo = args.iter().any(|a| a == "--demo");
+    let demo = args.iter().position(|a| a == "--demo").map(|i| {
+        args.get(i + 1).and_then(|n| n.parse::<u8>().ok()).map_or(2, |n| n.min(SLOTS)) // number of controllers
+    });
+    let overview = args.iter().any(|a| a == "--overview");
     let port = std::env::var("XWPAD_DIAG_PORT").ok().and_then(|p| p.parse::<u16>().ok()).unwrap_or(47820);
     let addr = args
         .iter()
@@ -705,8 +734,11 @@ fn main() -> eframe::Result {
         Box::new(move |cc| {
             let ctx = cc.egui_ctx.clone();
             let repaint = move || ctx.request_repaint();
-            let link = if demo { net::demo(repaint) } else { net::start(addr, repaint) };
-            Ok(Box::new(App::new(link)))
+            let link = match demo {
+                Some(n) => net::demo(n, repaint),
+                None => net::start(addr, repaint),
+            };
+            Ok(Box::new(App::new(link, overview)))
         }),
     )
 }

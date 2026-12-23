@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Developer view: overview of all controllers side by side (`--overview`)
+
+### Fixed
+
+- Developer view: a motor test now stops at once when another controller is selected
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
