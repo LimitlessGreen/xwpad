@@ -322,20 +322,18 @@ impl eframe::App for App {
 
         // --- All controllers or the selected one ---
         egui::CentralPanel::default().show(ui, |ui| {
-            if self.overview && let Some(s) = snap.as_ref().filter(|s| up && !s.pads.is_empty()) {
-                if let Some(slot) = overview::show(ui, &s.pads) {
-                    self.sel = slot;
-                    self.overview = false;
+            const OFFLINE: &str = "No connection to xwpad.\nIs the service running? (Linux: systemctl status xwpad)\nTo try the interface: xwpad-dev --demo";
+            let message = |ui: &mut egui::Ui, t: &str| { ui.centered_and_justified(|ui| ui.label(RichText::new(t).size(15.0).color(DIM))); };
+            if self.overview {
+                match snap.as_ref().filter(|_| up) {
+                    None => message(ui, OFFLINE), // no cards with old data
+                    Some(s) if s.pads.is_empty() => message(ui, "No controller connected.\nSwitch one on, or press Pair above and hold the pair button on the controller for 3 seconds."),
+                    Some(s) => if let Some(slot) = overview::show(ui, &s.pads) { self.sel = slot; self.overview = false; },
                 }
                 return;
             }
-            if self.overview && up {
-                ui.centered_and_justified(|ui| ui.label(RichText::new("No controller connected.\nSwitch one on, or press Pair above and hold the pair button on the controller for 3 seconds.").size(15.0).color(DIM)));
-                return;
-            }
             let Some(p) = snap.as_ref().and_then(|s| s.pads.iter().find(|p| p.slot == self.sel)).cloned() else {
-                ui.centered_and_justified(|ui| ui.label(RichText::new(if up { format!("Slot {} is free.\nTo pair: press Pair above, then hold the pair button on the controller for 3 seconds.", self.sel) } else {
-                    "No connection to xwpad.\nIs the service running? (Linux: systemctl status xwpad)\nTo try the interface: xwpad-dev --demo".into() }).size(15.0).color(DIM)));
+                if up { message(ui, &format!("Slot {} is free.\nTo pair: press Pair above, then hold the pair button on the controller for 3 seconds.", self.sel)); } else { message(ui, OFFLINE); }
                 return;
             };
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
