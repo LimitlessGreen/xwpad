@@ -25,6 +25,14 @@ xwpad then shows an icon in the notification area and starts when you sign in, w
 Uninstalling xwpad in the Windows settings restores the Wi-Fi driver. ViGEmBus stays, because other programs may use it, and
 can be uninstalled separately.
 
+### Updates
+
+xwpad looks for a new version every six hours and tells you about it. Open xwpad and click *Update now*. Windows asks for
+permission, then xwpad closes, updates itself and opens again. To switch this off, select *Do not look for updates* at the
+bottom of the window. Only [signed](../SECURITY.md#updates) versions are installed.
+
+Version 0.1.0 cannot update itself. Download the new installer and open it; the adapter and paired controllers are kept.
+
 ### In a terminal
 
 xwpad is not in the search path, so change to its directory first. The prompt may return before the output appears.
@@ -71,8 +79,9 @@ git submodule update --init
 cmake -S . -B build-win -G Ninja
 cmake --build build-win --target xwpad
 cargo build --release --manifest-path apps/devgui/Cargo.toml
+cargo build --release --manifest-path apps/update/Cargo.toml
 ```
 
-Copy `xwpad-app.exe` and `xwpad-dev.exe` next to `xwpad.exe` in `build-win/package`. ViGEmBus has to be installed separately.
-The CMake step applies a small [patch](../patches/devourer-winusb-zlp.patch) to the devourer submodule, without which sending
-fails under WinUSB.
+Copy `xwpad-app.exe`, `xwpad-dev.exe` and `xwpad-update.exe` next to `xwpad.exe` in `build-win/package`. ViGEmBus has to be
+installed separately. The CMake step applies a small [patch](../patches/devourer-winusb-zlp.patch) to the devourer submodule,
+without which sending fails under WinUSB.

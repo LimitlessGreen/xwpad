@@ -21,6 +21,7 @@ The Rust apps are independent of CMake:
 ```sh
 cargo build --release --manifest-path apps/tray/Cargo.toml
 cargo build --release --manifest-path apps/devgui/Cargo.toml
+cargo build --release --manifest-path apps/update/Cargo.toml
 ```
 
 ## Tests
@@ -55,7 +56,21 @@ checking them.
 
 `scripts/build-linux-packages.sh` and `scripts/build-windows-installer.sh` build the packages into `dist/`. Pushing a tag such as
 `v0.1.0`, which has to match the version in `CMakeLists.txt`, makes the release workflow build everything and create a
-**draft** release. Try the files, then publish the draft on GitHub.
+**draft** release. Try the files, then sign and publish the draft:
+
+```sh
+scripts/publish-release.sh 0.1.0
+```
+
+Do not publish it on GitHub by hand: without the signature, installed copies do not find the update. The script needs the
+secret key that belongs to `packaging/update-key.pub`. **Keep a backup of it.** If it is lost, installed copies cannot update
+themselves to a version with another key, and every user has to install that one by hand.
+
+### Trying updates
+
+`XWPAD_UPDATE_URL` and `XWPAD_UPDATE_KEY`, set while building, replace the source of updates and the public key. Build two
+versions with the scripts above, for example `build-linux-packages.sh 0.2.0` and `0.2.1`, and serve the files of the newer one
+under `latest/download/` and `download/v0.2.1/`, together with `SHA256SUMS` and its signature made with a test key.
 
 ## Porting to another platform
 

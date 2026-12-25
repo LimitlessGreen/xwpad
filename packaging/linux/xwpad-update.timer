@@ -1,0 +1,8 @@
+# Enabled by a link in the package. Switch the checks off with: xwpadctl update mode off
+[Unit]
+Description=Look for updates of xwpad regularly
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=6h
+RandomizedDelaySec=10min

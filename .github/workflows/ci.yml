@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        app: [tray, devgui]
+        app: [tray, devgui, update]
     defaults:
       run:
         working-directory: apps/${{ matrix.app }}

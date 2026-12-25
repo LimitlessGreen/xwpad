@@ -50,6 +50,9 @@ and place of use are permitted where you are. See [Legal notes](legal.md#radio-r
 |---|---|
 | `/etc/xwpad/names.conf` | names |
 | `/etc/xwpad/xwpad.conf` | environment variables for the service |
+| `/etc/xwpad/update.conf` | `mode=notify`, `install` or `off`, see [Updates](installation-linux.md#updates) |
+| `/run/xwpad-update/available` | newer version, exists only if there is one |
+| `/var/log/xwpad-update.log` | output of the package manager during the last update |
 | `/run/xwpad/command` | command FIFO used by `xwpadctl` |
 | `/run/xwpad/<id>.connected` | slot and name while connected |
 | `/run/xwpad/<id>.battery` | level (0–3), type and name |
@@ -65,3 +68,5 @@ All files are in `%ProgramData%\xwpad`:
 | `names.conf` | names |
 | `audio.conf` | output device to capture, as ID (or `*` for all) and part of the device name: `a1b2 CABLE Input` |
 | `xwpad.log` | messages, unless started from a console |
+
+`%LocalAppData%\xwpad\update.conf` contains `mode=off` if xwpad does not look for updates.

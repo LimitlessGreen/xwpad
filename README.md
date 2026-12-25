@@ -58,6 +58,9 @@ You need a controller with Xbox radio (Xbox One or Xbox Series) and a USB Wi-Fi 
 
 ![The xwpad window](docs/images/app.png)
 
+xwpad tells you when there is a new version and installs it with one click
+([Linux](docs/installation-linux.md#updates), [Windows](docs/installation-windows.md#updates)).
+
 While xwpad uses the adapter, it cannot be used for Wi-Fi. *Give adapter back to Wi-Fi* undoes this.
 
 ## Supported adapters

@@ -4,8 +4,11 @@ Unicode true
 !include MUI2.nsh
 !include x64.nsh
 !include WinVer.nsh
+!include FileFunc.nsh
 
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\xwpad"
+
+Var Update ; "1" if started by xwpad-update.exe
 
 Name "xwpad"
 OutFile "${OUTPUT}"
@@ -49,7 +52,7 @@ FunctionEnd
     Sleep 2000
   ${EndIf}
   ; Also ends an xwpad.exe in the session of another user, which FindWindow does not see.
-  nsExec::Exec 'taskkill /F /IM xwpad-app.exe /IM xwpad-dev.exe /IM xwpad.exe'
+  nsExec::Exec 'taskkill /F /IM xwpad-update.exe /IM xwpad-app.exe /IM xwpad-dev.exe /IM xwpad.exe'
   Pop $0
   Sleep 500
 !macroend
@@ -61,6 +64,12 @@ Function .onInit
     Abort
   ${EndIf}
   SetRegView 64
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $Update 1
+  ${EndIf}
 FunctionEnd
 
 Function un.onInit
@@ -69,9 +78,26 @@ FunctionEnd
 
 Section
   SetShellVarContext all
-  !insertmacro CloseRunning
   SetOutPath "$INSTDIR"
+  StrCpy $R0 0
+  copy:
+  !insertmacro CloseRunning
+  ClearErrors
   File "${FILES}\*.*"
+  ; Without a window, NSIS skips files that are in use and carries on, which would leave a mixture of two versions.
+  ${If} ${Silent}
+  ${AndIf} ${Errors}
+    IntOp $R0 $R0 + 1
+    ${If} $R0 < 5
+      Sleep 2000
+      Goto copy
+    ${EndIf}
+    ${If} $Update == 1
+      MessageBox MB_ICONSTOP "xwpad could not be updated completely, because another program uses its files. Restart the computer and try again."
+    ${EndIf}
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
 
   ; ViGEmBus provides the virtual gamepads. Other programs use it too, so an existing one is kept.
   ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\ViGEmBus" "ImagePath"
@@ -99,6 +125,10 @@ Section
   WriteRegStr HKLM "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoRepair" 1
+
+  ${If} $Update == 1 ; xwpad was closed for the update
+    Call StartApp
+  ${EndIf}
 SectionEnd
 
 Section Uninstall
@@ -117,10 +147,15 @@ Section Uninstall
   remove:
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "xwpad"
   DeleteRegKey HKCU "Software\xwpad"
+  SetShellVarContext current
+  RMDir /r "$LOCALAPPDATA\xwpad"
+  SetShellVarContext all
   Delete "$SMPROGRAMS\xwpad.lnk"
   Delete "$INSTDIR\xwpad.exe"
   Delete "$INSTDIR\xwpad-app.exe"
   Delete "$INSTDIR\xwpad-dev.exe"
+  Delete "$INSTDIR\xwpad-update.exe"
+  RMDir /r "$INSTDIR\update" ; the installer of the last update
   Delete "$INSTDIR\libusb-1.0.dll"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\THIRD_PARTY.md"

@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -26,6 +27,7 @@ struct State {
     running: bool,
     pairing: bool,
     pads: BTreeMap<String, Pad>,
+    update: Option<String>, // version announced by xwpad-update.service
 } // ID -> controller
 
 fn run() -> PathBuf {
@@ -38,6 +40,7 @@ fn read_state() -> State {
         running: d.join("command").exists(),
         pairing: d.join("pairing").exists(),
         pads: BTreeMap::new(),
+        update: announced_update(),
     };
     let Ok(dir) = fs::read_dir(&d) else { return z };
     for e in dir.flatten() {
@@ -57,6 +60,36 @@ fn read_state() -> State {
         z.pads.insert(id.into(), Pad { slot, name: name.trim().into(), battery });
     }
     z
+}
+
+fn announced_update() -> Option<String> {
+    let path = std::env::var_os("XWPAD_UPDATE").map(PathBuf::from);
+    let path = path.unwrap_or_else(|| "/run/xwpad-update/available".into());
+    fs::read_to_string(path).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+}
+
+/// Tells about each version only once, not again after every start.
+fn notify_update(version: &str) {
+    let dir = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")));
+    let Some(dir) = dir.map(|d| d.join("xwpad")) else { return };
+    let file = dir.join("notified-update");
+    if fs::read_to_string(&file).is_ok_and(|v| v == version) {
+        return;
+    }
+    let _ = fs::create_dir_all(&dir).and_then(|()| fs::write(&file, version));
+    notify(&format!("xwpad {version} is available"), "Open xwpad to install the update");
+}
+
+/// After an update, this process still runs the old program, whose file was replaced.
+fn restart_if_replaced() {
+    let Ok(path) = fs::read_link("/proc/self/exe") else { return };
+    let Some(path) = path.to_str().and_then(|p| p.strip_suffix(" (deleted)")) else { return };
+    if fs::exists(path).unwrap_or(false) {
+        let error = std::process::Command::new(path).exec(); // only returns on failure
+        eprintln!("xwpad-tray: cannot restart: {error}");
+    }
 }
 
 fn notify(title: &str, text: &str) {
@@ -125,6 +158,9 @@ impl Tray for TrayIcon {
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let (running, pads) = (self.state.running, !self.state.pads.is_empty());
         let mut m = vec![item("Open xwpad…", true, |_| open("xwpad-app")), MenuItem::Separator];
+        if let Some(version) = &self.state.update {
+            m.insert(1, item(&format!("Update to {version}…"), true, |_| open("xwpad-app")));
+        }
         if !running {
             m.push(item("xwpad is not running", false, |_| {}));
         } else if !pads {
@@ -193,8 +229,10 @@ fn main() {
             std::process::exit(1)
         }
     };
+    old.update = None; // so that an update is announced below
     loop {
         std::thread::sleep(Duration::from_secs(2));
+        restart_if_replaced();
         let new = read_state();
         if new == old {
             continue;
@@ -208,6 +246,9 @@ fn main() {
             if !new.pads.contains_key(id) {
                 notify(&format!("Controller {} disconnected", p.name), "");
             }
+        }
+        if let Some(version) = new.update.as_ref().filter(|v| old.update.as_ref() != Some(v)) {
+            notify_update(version);
         }
         let state = new.clone();
         h.update(move |t| t.state = state);

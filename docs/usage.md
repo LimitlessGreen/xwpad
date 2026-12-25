@@ -30,6 +30,7 @@ change.
 | `xwpadctl test-tone` | play a tone on all connected headsets |
 | `xwpadctl adapter` | list supported adapters, see [Choosing the adapter](installation-linux.md#choosing-the-adapter) |
 | `xwpadctl channel N` | move to another radio channel |
+| `xwpadctl update` | install the newest version, see [Updates](installation-linux.md#updates) |
 
 On Windows, the same functions are in the menu of the notification area icon, except for the channel.
 

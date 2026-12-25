@@ -24,14 +24,17 @@ cmake -S . -B "$build/cmake" -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cma
   -DXWPAD_BUILD_TESTS=OFF
 cmake --build "$build/cmake" --target xwpad &
 native=$!
-cargo build --release --locked --target x86_64-pc-windows-gnu --manifest-path apps/devgui/Cargo.toml \
-  --target-dir "$build/devgui"
+for app in devgui update; do
+  XWPAD_VERSION=$version cargo build --release --locked --target x86_64-pc-windows-gnu \
+    --manifest-path "apps/$app/Cargo.toml" --target-dir "$build/$app"
+done
 wait "$native"
 
 files=$build/files
 rm -rf "$files"
 mkdir -p "$files"
 cp "$build"/cmake/package/* "$build"/devgui/x86_64-pc-windows-gnu/release/xwpad-{app,dev}.exe \
+  "$build/update/x86_64-pc-windows-gnu/release/xwpad-update.exe" \
   packaging/windows/ViGEmBus-LICENSE.txt "$files/"
 x86_64-w64-mingw32-strip "$files/xwpad.exe"
 

@@ -28,7 +28,7 @@ uninstall() {
   rm -f "$user_units/xwpad-audio.service" "$autostart/xwpad-tray.desktop" \
     "$applications/xwpad-tray.desktop" "$applications/xwpad-dev.desktop" \
     "$applications/xwpad-app.desktop" "$icon"
-  sudo rm -f "$lib/xwpad" "$lib/xwpad-run" "$lib/xwpad-audio" "$lib/xwpad-adapter" "$lib/adapters.txt" \
+  sudo rm -f "$lib/xwpad" "$lib/xwpad-run" "$lib/xwpad-audio" "$lib/xwpad-adapter" "$lib/xwpad-update" "$lib/adapters.txt" \
     "$lib/90-xwpad.rules.in" "$policy" "$bin/xwpadctl" "$bin/xwpad-tray" "$bin/xwpad-app" "$bin/xwpad-dev" \
     "${system_services[@]/#/$units/}" /etc/udev/rules.d/90-xwpad.rules
   sudo rmdir --ignore-fail-on-non-empty "$lib" || true
@@ -43,6 +43,7 @@ build() {
   cmake --build "$root/build" --target xwpad
   cargo build --release --locked --manifest-path "$root/apps/tray/Cargo.toml"
   cargo build --release --locked --manifest-path "$root/apps/devgui/Cargo.toml"
+  cargo build --release --locked --manifest-path "$root/apps/update/Cargo.toml"
 }
 
 install_files() {
@@ -50,7 +51,7 @@ install_files() {
   # Replace the binary by renaming, so that this also works while it is running.
   sudo install -m755 "$root/build/xwpad" "$lib/xwpad.new"
   sudo mv "$lib/xwpad.new" "$lib/xwpad"
-  sudo install -m755 xwpad-run xwpad-audio xwpad-adapter "$lib/"
+  sudo install -m755 xwpad-run xwpad-audio xwpad-adapter "$root/apps/update/target/release/xwpad-update" "$lib/"
   sudo install -m644 ../adapters.txt 90-xwpad.rules.in "$lib/"
   sudo install -m644 "$(basename "$policy")" "$policy"
   sudo install -m755 xwpadctl "$root/apps/tray/target/release/xwpad-tray" \

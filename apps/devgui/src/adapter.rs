@@ -33,7 +33,7 @@ fn parse(text: &str) -> Vec<Adapter> {
         .collect()
 }
 
-fn exe_dir() -> PathBuf {
+pub fn exe_dir() -> PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default()
 }
 

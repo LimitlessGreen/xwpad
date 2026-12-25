@@ -31,7 +31,7 @@ cmake -S . -B "$build/cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release -DXWPAD_BUILD_T
 jobs=()
 cmake --build "$build/cmake" --target xwpad &
 jobs+=($!)
-for app in tray devgui; do
+for app in tray devgui update; do
   cargo build --release --locked --manifest-path "apps/$app/Cargo.toml" --target-dir "$build/$app" &
   jobs+=($!)
 done
@@ -40,11 +40,16 @@ for job in "${jobs[@]}"; do wait "$job"; done
 rm -rf "$STAGE"
 lib=$STAGE/usr/lib
 src=packaging/linux
-install -Dm755 -t "$lib/xwpad" "$build/cmake/xwpad" $src/xwpad-run $src/xwpad-audio $src/xwpad-adapter
+install -Dm755 -t "$lib/xwpad" "$build/cmake/xwpad" $src/xwpad-run $src/xwpad-audio $src/xwpad-adapter \
+  "$build/update/release/xwpad-update"
 install -Dm644 -t "$lib/xwpad" packaging/adapters.txt $src/90-xwpad.rules.in
 install -Dm755 -t "$STAGE/usr/bin" $src/xwpadctl "$build/tray/release/xwpad-tray" \
   "$build"/devgui/release/xwpad-{app,dev}
-install -Dm644 -t "$lib/systemd/system" $src/xwpad.service $src/xwpad-resume.service $src/xwpad-standby.service
+install -Dm644 -t "$lib/systemd/system" $src/xwpad.service $src/xwpad-resume.service $src/xwpad-standby.service \
+  $src/xwpad-update.service $src/xwpad-update.timer
+# Enabled by the package; what the timer does is set in update.conf.
+install -d "$lib/systemd/system/timers.target.wants"
+ln -s ../xwpad-update.timer "$lib/systemd/system/timers.target.wants/"
 install -Dm644 -t "$lib/systemd/user" $src/xwpad-audio.service
 install -Dm644 -t "$STAGE/usr/share/applications" $src/xwpad-app.desktop $src/xwpad-dev.desktop
 install -Dm644 packaging/icon.svg "$STAGE/usr/share/icons/hicolor/scalable/apps/xwpad.svg"

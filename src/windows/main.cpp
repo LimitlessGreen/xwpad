@@ -34,6 +34,7 @@ enum {
   ID_AUTOSTART,
   ID_QUIT,
   ID_OPEN,
+  ID_UPDATE,
   ID_OFF = 100
 };  // ID_OFF + slot
 
@@ -129,6 +130,8 @@ static Hub hub(radio, platform);
 static std::atomic<bool> motors{false}, pair{false}, unpair{false};
 static std::atomic<int> off_slot{-1};  // 0 = all
 
+static std::atomic<bool> update_available{false};
+
 static bool start_program(const wchar_t* name);
 
 static bool autostart() {
@@ -193,6 +196,7 @@ static void tray(DWORD op, const wchar_t* tip = nullptr, const std::wstring* tit
 static void menu() {
   HMENU m = CreatePopupMenu();
   AppendMenuW(m, MF_STRING, ID_OPEN, L"Open xwpad…");
+  if (update_available) AppendMenuW(m, MF_STRING, ID_UPDATE, L"Install update…");
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
   int n = 0;
   for (auto& c : hub.all)
@@ -257,7 +261,7 @@ static LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         Headset::tone_requests++;
       else if (id == ID_AUTOSTART)
         set_autostart(!autostart());
-      else if (id == ID_OPEN)
+      else if (id == ID_OPEN || id == ID_UPDATE)
         start_program(L"xwpad-app.exe");
       else if (id == ID_QUIT) {
         stop = true;
@@ -310,12 +314,35 @@ static uint16_t env_hex(const char* k, uint16_t def) {
   return e ? (uint16_t)strtoul(e, nullptr, 16) : def;
 }
 
-// Starts another program from our directory.
-static bool start_program(const wchar_t* name) {
+static std::wstring beside_us(const wchar_t* name) {
   wchar_t exe[MAX_PATH];
   GetModuleFileNameW(nullptr, exe, MAX_PATH);
   const std::wstring self = exe;
-  const std::wstring path = self.substr(0, self.find_last_of(L'\\') + 1) + name;
+  return self.substr(0, self.find_last_of(L'\\') + 1) + name;
+}
+
+// Runs xwpad-update.exe, which respects the setting of the user. Exit code 10: there is a newer
+// version.
+static bool look_for_update() {
+  const std::wstring path = beside_us(L"xwpad-update.exe");
+  std::wstring command = L"\"" + path + L"\" auto";
+  STARTUPINFOW si{};
+  si.cb = sizeof si;
+  PROCESS_INFORMATION pi{};
+  if (!CreateProcessW(path.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                      nullptr, nullptr, &si, &pi))
+    return false;
+  DWORD code = 0;
+  WaitForSingleObject(pi.hProcess, INFINITE);
+  GetExitCodeProcess(pi.hProcess, &code);
+  CloseHandle(pi.hThread);
+  CloseHandle(pi.hProcess);
+  return code == 10;
+}
+
+// Starts another program from our directory.
+static bool start_program(const wchar_t* name) {
+  const std::wstring path = beside_us(name);
   return (INT_PTR)ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL) >
          32;
 }
@@ -419,6 +446,18 @@ int main(int c, char** v) {
       std::this_thread::sleep_for(std::chrono::milliseconds(4));
     }
   });
+  std::thread([] {  // ends with the process
+    std::this_thread::sleep_for(
+        std::chrono::minutes(1));  // the network may not be ready at sign-in
+    for (bool told = false;; std::this_thread::sleep_for(std::chrono::hours(6))) {
+      update_available = look_for_update();
+      if (update_available && !told) {
+        told = true;
+        note("A new version of xwpad is available", "Open xwpad to install the update");
+      }
+    }
+  })
+      .detach();
   std::thread air([] {
     while (!stop) {
       radio.pump();

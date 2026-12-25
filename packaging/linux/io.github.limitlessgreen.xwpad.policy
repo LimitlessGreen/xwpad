@@ -16,4 +16,15 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/xwpad/xwpad-adapter</annotate>
   </action>
+  <action id="io.github.limitlessgreen.xwpad.update">
+    <description>Update xwpad</description>
+    <message>Authentication is required to update xwpad or to change how it is updated</message>
+    <message xml:lang="de">Zum Aktualisieren von xwpad und zum Ändern der Update-Einstellung ist eine Anmeldung erforderlich</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/xwpad/xwpad-update</annotate>
+  </action>
 </policyconfig>

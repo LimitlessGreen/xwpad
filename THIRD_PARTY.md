@@ -24,7 +24,7 @@ The releases include the source packages of Mbed TLS and, for Windows, libusb.
 
 ## Apps
 
-`xwpad-tray`, `xwpad-app` and `xwpad-dev` are separate programs under GPL-2.0-or-later. They use Rust crates under permissive licenses
+`xwpad-tray`, `xwpad-app`, `xwpad-dev` and `xwpad-update` are separate programs under GPL-2.0-or-later. They use Rust crates under permissive licenses
 (mainly MIT and Apache-2.0); `Cargo.lock` lists them. Because some crates are only available under Apache-2.0, binaries of
 `xwpad-app` and `xwpad-dev` are distributed under GPL version 3 or later.
 

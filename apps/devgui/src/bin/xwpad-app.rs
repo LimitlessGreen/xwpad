@@ -7,6 +7,8 @@ mod adapter;
 #[allow(dead_code)] // the developer view uses the rest
 #[path = "../net.rs"]
 mod net;
+#[path = "../update.rs"]
+mod update;
 
 use adapter::Adapter;
 use eframe::egui::{self, Align, Color32, Layout, RichText};
@@ -27,6 +29,8 @@ const PAIR_HELP: &str =
 /// Held while listing adapters and storing the result, so that an older list never replaces a newer one.
 static SCAN: Mutex<()> = Mutex::new(());
 
+const RELEASES: &str = "https://github.com/LimitlessGreen/xwpad/releases";
+
 type Adapters = Arc<Mutex<Option<Result<Vec<Adapter>, String>>>>;
 
 struct App {
@@ -37,6 +41,8 @@ struct App {
     confirm: Option<String>, // key of an adapter in use as network connection, after the first click
     waiting_since: Option<Instant>,
     changing: bool,
+    update: Arc<Mutex<Option<update::Status>>>,
+    updating: bool, // the running job is an update
 }
 
 fn heading(ui: &mut egui::Ui, title: &str, text: &str) {
@@ -84,7 +90,34 @@ impl App {
                 }
             });
         }
-        App { link, adapters, job: None, error: None, confirm: None, waiting_since: None, changing: false }
+        let update: Arc<Mutex<Option<update::Status>>> = Default::default();
+        if !demo {
+            let (u, ctx) = (update.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                let Some(status) = update::status() else { return };
+                let look = status.mode != "off";
+                *u.lock().unwrap() = Some(status);
+                ctx.request_repaint();
+                if look {
+                    let newer = update::check();
+                    if let Some(s) = &mut *u.lock().unwrap() {
+                        s.newer = newer; // the mode may have been changed in the meantime
+                    }
+                    ctx.request_repaint();
+                }
+            });
+        }
+        App {
+            link,
+            adapters,
+            job: None,
+            error: None,
+            confirm: None,
+            waiting_since: None,
+            changing: false,
+            update,
+            updating: false,
+        }
     }
 
     /// Runs something that may show a password dialog without blocking the window.
@@ -240,6 +273,66 @@ impl App {
         }
     }
 
+    fn update_banner(&mut self, ui: &mut egui::Ui) {
+        let Some(status) = self.update.lock().unwrap().clone() else { return };
+        let Some(newer) = &status.newer else { return };
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(format!("xwpad {newer} is available")).size(16.0).strong());
+                    ui.hyperlink_to("What is new?", format!("{RELEASES}/tag/v{newer}"));
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if !status.installable {
+                        ui.hyperlink_to("Download", format!("{RELEASES}/latest"));
+                    } else if ui
+                        .add(primary("Update now"))
+                        .on_hover_text("Controllers are disconnected for a few seconds.")
+                        .clicked()
+                    {
+                        self.updating = true;
+                        self.run(ui.ctx(), update::install);
+                    }
+                });
+            });
+        });
+    }
+
+    fn update_settings(&mut self, ui: &mut egui::Ui) {
+        let Some(status) = self.update.lock().unwrap().clone() else { return };
+        ui.horizontal(|ui| {
+            ui.weak(format!("xwpad {}", status.version));
+            let text = |mode: &str| update::MODES.iter().find(|(m, _)| *m == mode).map_or("", |(_, t)| *t);
+            let mut chosen = None;
+            ui.add_enabled_ui(self.job.is_none(), |ui| {
+                egui::ComboBox::from_id_salt("updates")
+                    .selected_text(text(&status.mode))
+                    .width(210.0)
+                    .show_ui(ui, |ui| {
+                        for (mode, text) in update::MODES {
+                            // Without a package, there is nothing to install automatically.
+                            if (*mode != "install" || status.installable)
+                                && ui.selectable_label(status.mode == *mode, *text).clicked()
+                                && status.mode != *mode
+                            {
+                                chosen = Some(*mode);
+                            }
+                        }
+                    });
+            });
+            if let Some(mode) = chosen {
+                let update = self.update.clone();
+                self.run(ui.ctx(), move || {
+                    update::set_mode(mode)?;
+                    if let Some(s) = &mut *update.lock().unwrap() {
+                        s.mode = mode.into();
+                    }
+                    Ok(())
+                });
+            }
+        });
+    }
+
     fn footer(&mut self, ui: &mut egui::Ui, connected: bool, pads: bool, demo: bool) {
         ui.horizontal(|ui| {
             if ui.add_enabled(connected && pads, egui::Button::new("Test vibration")).clicked() {
@@ -270,7 +363,15 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         if let Some(result) = self.job.as_ref().and_then(|j| j.try_recv().ok()) {
             self.job = None;
-            self.error = result.err();
+            // The installer for Windows closes and opens this window itself.
+            if std::mem::take(&mut self.updating) && result.is_ok() && cfg!(unix) {
+                self.error = adapter::spawn("xwpad-app").err();
+                if self.error.is_none() {
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            } else {
+                self.error = result.err();
+            }
         }
         let (connected, demo, pads, pairing) = {
             let g = self.link.lock().unwrap();
@@ -286,6 +387,7 @@ impl eframe::App for App {
         egui::Panel::bottom("footer").show(ui, |ui| {
             ui.add_space(6.0);
             self.footer(ui, connected, !pads.is_empty(), demo);
+            self.update_settings(ui);
             ui.add_space(6.0);
         });
         egui::CentralPanel::default().show(ui, |ui| {
@@ -295,8 +397,12 @@ impl eframe::App for App {
                     ui.add_space(6.0);
                 }
                 let adapters = self.adapters.lock().unwrap().clone();
+                if self.job.is_none() {
+                    self.update_banner(ui);
+                }
                 if self.job.is_some() {
-                    heading(ui, "One moment…", "Your system may ask for permission.");
+                    let title = if self.updating { "Updating xwpad…" } else { "One moment…" };
+                    heading(ui, title, "Your system may ask for permission.");
                     ui.spinner();
                 } else if connected {
                     self.controllers(ui, &pads, pairing);

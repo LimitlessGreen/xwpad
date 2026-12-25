@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Developer view: overview of all controllers side by side (`--overview`)
+- Updates: xwpad looks for new versions, shows them in the window and the tray icon, and installs them with one click, or
+  automatically on Linux. Only signed versions are installed.
+- `xwpadctl update`
 
 ### Fixed
 

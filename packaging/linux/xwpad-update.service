@@ -1,0 +1,12 @@
+[Unit]
+Description=Look for updates of xwpad
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/xwpad/xwpad-update auto
+# 10: a newer version was announced in /run/xwpad-update
+SuccessExitStatus=10
+RuntimeDirectory=xwpad-update
+RuntimeDirectoryPreserve=yes

@@ -13,11 +13,28 @@ sudo pacman -U xwpad-*-x86_64.pkg.tar.zst       # Arch Linux
 
 Then open **xwpad** from the application menu, choose the adapter and pair a controller. Headset output needs PipeWire.
 
-To update, install the newer package the same way. To remove xwpad, use the package manager, for example
+To remove xwpad, use the package manager, for example
 `sudo apt remove xwpad`.
 
 If you installed xwpad from source before, remove that version first with `packaging/linux/install.sh --uninstall`. Settings
 and paired controllers are kept.
+
+### Updates
+
+xwpad looks for a new version every six hours and tells you about it. *Update now* in the xwpad window or `xwpadctl update`
+installs it with the package manager. Controllers are disconnected for a few seconds.
+
+Below the buttons in the window, you can choose what happens instead:
+
+| In the window | In a terminal | Effect |
+|---|---|---|
+| Tell me about updates | `sudo xwpadctl update mode notify` | the default |
+| Install updates automatically | `sudo xwpadctl update mode install` | installs new versions while no controller is connected |
+| Do not look for updates | `sudo xwpadctl update mode off` | no connections to GitHub in the background |
+
+Only [signed](../SECURITY.md#updates) versions are installed. Version 0.1.0 cannot update itself: install the newer package
+the same way as the first one. This also works for every other version, and is necessary on systems that are updated as a whole
+image, such as Fedora Silverblue or Bazzite.
 
 GNOME shows the tray icon only with the AppIndicator extension, which Ubuntu includes. The xwpad window works without it.
 

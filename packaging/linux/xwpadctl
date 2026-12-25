@@ -19,6 +19,9 @@ Usage: xwpadctl COMMAND
   adapter use ID      use this adapter for controllers, for example 0bda:8813
   adapter release     stop xwpad and give the adapter back to the system
   channel N     move to another radio channel (36, 40, 44 or 48)
+  update        install the newest version
+  update check  look for a newer version
+  update mode MODE    in the background: off, notify, or install (while no controller is connected)
 TEXT
 }
 
@@ -91,6 +94,23 @@ case ${1:-} in
   channel)
     [ -n "${2:-}" ] || bad_usage
     send channel "$2"
+    ;;
+  update)
+    tool=/usr/local/lib/xwpad/xwpad-update
+    case ${2:-} in
+      "") sudo "$tool" install ;;
+      check) # 10 means that there is a newer version
+        version=$("$tool" check)
+        result=$?
+        [ $result = 10 ] || exit $result
+        echo "xwpad $version is available, install it with: xwpadctl update"
+        ;;
+      mode)
+        [ -n "${3:-}" ] || bad_usage
+        sudo "$tool" mode "$3"
+        ;;
+      *) bad_usage ;;
+    esac
     ;;
   -h | --help | help) usage ;;
   *) bad_usage ;;

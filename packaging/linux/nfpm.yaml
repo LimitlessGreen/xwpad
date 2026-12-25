@@ -33,13 +33,13 @@ scripts:
   postremove: packaging/linux/scripts/postremove.sh
 overrides:
   deb:
-    depends: [libc6 (>= 2.35), libusb-1.0-0, systemd, udev, kmod, procps, bsdextrautils, libgl1, libegl1, "polkitd | policykit-1", "pkexec | policykit-1"]
+    depends: [libc6 (>= 2.35), libusb-1.0-0, systemd, udev, curl, kmod, procps, bsdextrautils, libgl1, libegl1, "polkitd | policykit-1", "pkexec | policykit-1"]
     recommends: [pulseaudio-utils, libnotify-bin, pipewire-pulse]
   rpm:
-    depends: [libusb1, systemd, kmod, procps-ng, util-linux, libglvnd-glx, libglvnd-egl, polkit]
+    depends: [libusb1, systemd, curl, kmod, procps-ng, util-linux, libglvnd-glx, libglvnd-egl, polkit]
     recommends: [pulseaudio-utils, libnotify, pipewire-pulseaudio]
   archlinux:
-    depends: [libusb, systemd, kmod, procps-ng, util-linux, libglvnd, polkit, libpulse, libnotify]
+    depends: [libusb, systemd, curl, kmod, procps-ng, util-linux, libglvnd, polkit, libpulse, libnotify]
 archlinux:
   scripts:
     postupgrade: packaging/linux/scripts/postinstall.sh # postinstall only runs for new installations there

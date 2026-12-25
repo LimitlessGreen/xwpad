@@ -33,6 +33,7 @@ flowchart LR
 | `src/linux`, `src/windows` | `main`, gamepad and audio source for each platform |
 | `apps/tray` | Linux tray icon (Rust) |
 | `apps/devgui` | developer view (Rust, egui) |
+| `apps/update` | finds, checks and installs updates (Rust) |
 | `packaging/linux` | service, udev rule, installer, `xwpadctl` |
 | `third_party` | devourer and ViGEmClient as submodules |
 
