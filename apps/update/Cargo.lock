@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "xwpad-update"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "minisign-verify",
  "sha2",

@@ -55,11 +55,11 @@ checking them.
 ## Packages and releases
 
 `scripts/build-linux-packages.sh` and `scripts/build-windows-installer.sh` build the packages into `dist/`. Pushing a tag such as
-`v0.1.0`, which has to match the version in `CMakeLists.txt`, makes the release workflow build everything and create a
+`v0.2.0`, which has to match the version in `CMakeLists.txt`, makes the release workflow build everything and create a
 **draft** release. Try the files, then sign and publish the draft:
 
 ```sh
-scripts/publish-release.sh 0.1.0
+scripts/publish-release.sh 0.2.0
 ```
 
 Do not publish it on GitHub by hand: without the signature, installed copies do not find the update. The script needs the
