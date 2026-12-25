@@ -24,7 +24,7 @@ rm -f "$dir/SHA256SUMS.minisig" # from an earlier attempt
 # What xwpad-update looks for (apps/update)
 for name in "xwpad_$version-1_amd64.deb" "xwpad-$version-1.x86_64.rpm" "xwpad-$version-1-x86_64.pkg.tar.zst" \
   "xwpad-$version-setup.exe" "xwpad-$version-source.tar.gz"; do
-  grep -q "  $name\$" "$dir/SHA256SUMS" || { echo "$name is missing in the release" >&2; exit 1; }
+  { [ -f "$dir/$name" ] && cut -d' ' -f3- "$dir/SHA256SUMS" | grep -qxF "$name"; } || { echo "$name is missing in the release" >&2; exit 1; }
 done
 
 ls -l "$dir"

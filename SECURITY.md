@@ -14,6 +14,6 @@ latest version receives fixes.
 - **Pairing mode** accepts any controller in range. It ends after one controller or 2 minutes.
 - <a id="updates"></a>**Updates** are installed with administrator rights. xwpad only accepts a newer version whose list of
   checksums is signed with the key in `packaging/update-key.pub`. The secret key is not stored on GitHub. To look for updates,
-  xwpad downloads that list from GitHub without sending any information about you; this can be
-  [switched off](docs/installation-linux.md#updates).
+  xwpad downloads that list from GitHub. It sends nothing about you or your computer, but GitHub sees your IP address, as with
+  every download. This can be [switched off](docs/installation-linux.md#updates).
 - **The radio link** is encrypted after authentication, but xwpad does not verify the identity of a controller.

@@ -33,8 +33,10 @@ Below the buttons in the window, you can choose what happens instead:
 | Do not look for updates | `sudo xwpadctl update mode off` | no connections to GitHub in the background |
 
 Only [signed](../SECURITY.md#updates) versions are installed. Version 0.1.0 cannot update itself: install the newer package
-the same way as the first one. This also works for every other version, and is necessary on systems that are updated as a whole
-image, such as Fedora Silverblue or Bazzite.
+the same way as the first one. This also works for every other version.
+
+xwpad cannot update itself on systems that are updated as a whole image, such as Fedora Silverblue or Bazzite. Replace the
+package with `rpm-ostree` there. xwpad has not been tested on these systems.
 
 GNOME shows the tray icon only with the AppIndicator extension, which Ubuntu includes. The xwpad window works without it.
 

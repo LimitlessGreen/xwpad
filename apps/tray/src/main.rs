@@ -229,7 +229,9 @@ fn main() {
             std::process::exit(1)
         }
     };
-    old.update = None; // so that an update is announced below
+    if let Some(version) = &old.update {
+        notify_update(version);
+    }
     loop {
         std::thread::sleep(Duration::from_secs(2));
         restart_if_replaced();

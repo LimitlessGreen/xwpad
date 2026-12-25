@@ -70,6 +70,13 @@ Function .onInit
   ${IfNot} ${Errors}
     StrCpy $Update 1
   ${EndIf}
+  ; An update goes where xwpad is already installed. DisplayIcon is also there in version 0.1.0.
+  ${If} $INSTDIR == "$PROGRAMFILES64\xwpad" ; not changed with /D=
+    ReadRegStr $0 HKLM "${UNINSTALL_KEY}" "DisplayIcon"
+    ${If} ${FileExists} "$0"
+      ${GetParent} "$0" $INSTDIR
+    ${EndIf}
+  ${EndIf}
 FunctionEnd
 
 Function un.onInit
